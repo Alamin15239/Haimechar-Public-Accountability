@@ -8,10 +8,11 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 
 - `ADMIN_ORIGIN`: exact HTTPS admin origin, e.g. the assigned `https://<project>.vercel.app` URL.
 - `ADMIN_EMAIL`: one authorized administrator email (lowercase).
-- `ADMIN_PASSWORD_HASH`: `<salt>:<hex-scrypt-hash>`, generated with Node's `crypto.scryptSync(password, salt, 64)`. Never store plaintext.
+- `ADMIN_PASSWORD_HASH`: `<salt>:<hex-pbkdf2-hash>`, generated with PBKDF2-HMAC-SHA512 (310,000 iterations, 64-byte output). Never store plaintext.
 - `ADMIN_SESSION_SECRET`: random 32+ byte secret.
 - `ADMIN_DATABASE_URL`: a dedicated least-privilege Neon role/connection string. Do not reuse the public site's database credential.
 - Vercel deployment protection (team SSO) is enabled as the first access gate; the application password is the second gate.
+- Login attempts are throttled in Neon: eight attempts per 15 minutes for the single administrator account; old attempt fingerprints are pruned after 24 hours. The stored fingerprint is HMAC-derived, not a raw email or IP.
 
 ## Security boundary
 
@@ -26,4 +27,4 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 
 ## Not yet enabled
 
-Do not treat this project as operational until a dedicated database role is provisioned with least privilege, Turnstile is configured, administrator credentials and session secret are set as sensitive environment variables, and sign-in / authorization / publication tests pass. Evidence-file access is not enabled; evidence must remain private.
+Do not treat this project as operational until the administrator completes an authenticated end-to-end sign-in, authorization, review and publication test. Evidence-file access is not enabled; evidence must remain private. Evidence-file access is not enabled; evidence must remain private.
