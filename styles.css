@@ -125,3 +125,12 @@ footer{background:linear-gradient(120deg,#0b2530,#123946)}
  .principles article,.lang,.back-top,.nav nav a:after{transition:none}
  .principles article:hover{transform:none}
 }
+
+
+.published-report-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%}
+.published-report-card{min-width:0;background:#fff;border:1px solid #e1ebe5;border-radius:14px;padding:22px;box-shadow:0 8px 25px rgba(16,44,58,.045)}
+.published-report-category{display:inline-flex;padding:5px 10px;border-radius:30px;background:#e9f5ef;color:#267b68;font:700 10px "DM Sans";text-transform:capitalize}
+.published-report-card h3{font-size:17px;line-height:1.55;margin:13px 0 8px}
+.published-report-card p{font-size:12px;line-height:1.9;color:#657875;margin:0 0 13px}
+.published-report-card small{font:10px "DM Sans";color:#82918e}
+@media(max-width:650px){.published-report-cards{grid-template-columns:1fr}.published-report-card{padding:18px}}
