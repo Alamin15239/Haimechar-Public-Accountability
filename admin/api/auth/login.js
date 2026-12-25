@@ -23,7 +23,7 @@ module.exports=async function(req,res){
    )
    SELECT counts.attempts FROM counts CROSS JOIN (SELECT count(*) FROM cleanup) AS cleaned
   `;
-  if((rows[0]?.attempts||0)>8)return res.status(429).json({error:"Too many sign-in attempts. Try again in 15 minutes."});
+  if((rows[0]?.attempts||0)>=8)return res.status(429).json({error:"Too many sign-in attempts. Try again in 15 minutes."});
   if(email!==process.env.ADMIN_EMAIL.toLowerCase()||password.length<12||password.length>256||!passwordMatches(password))return res.status(401).json({error:"Invalid credentials"});
   await sql`DELETE FROM public.admin_login_attempts WHERE email_fingerprint=${fingerprint}`;
   setCookie(res,issue(email));
