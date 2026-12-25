@@ -4,7 +4,7 @@ module.exports=async function(req,res){
  if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed"})}
  if(!config())return res.status(503).json({error:"Administrator access is not configured"});
  const actor=requireAdmin(req,res);if(!actor)return;if(!originAllowed(req))return res.status(403).json({error:"Origin not allowed"});
- const b=req.body&&typeof req.body==="object"?req.body:{};const id=String(b.id||"");const status=String(b.status||"");const verification=String(b.verificationStatus||"");const summary=typeof b.publicSummary==="string"?b.publicSummary.trim().slice(0,2000):"";
+ const b=req.body&&typeof req.body==="object"?req.body:{};const id=String(b.id||"");const status=String(b.status||"");const verification=String(b.verificationStatus||"");const summary=typeof b.publicSummary==="string"?b.publicSummary.trim().slice(0,2000):"";const reviewNote=typeof b.reviewNote==="string"?b.reviewNote.trim().slice(0,2000):"";
  if(!/^[0-9a-f-]{36}$/i.test(id)||!statuses.has(status)||!verifications.has(verification))return res.status(400).json({error:"Invalid review data"});
  try{
   const sql=neon(process.env.ADMIN_DATABASE_URL);
@@ -22,7 +22,7 @@ module.exports=async function(req,res){
    )
    INSERT INTO public.report_events(report_id,actor_id,event_type,from_status,to_status,note)
    SELECT changed.id,${actor.email},'admin_review',previous.status,changed.status,
-    CASE WHEN changed.public_approved_at IS NOT NULL THEN 'Verified and approved for public summary' ELSE 'Review update; not approved for public display' END
+    CASE WHEN changed.public_approved_at IS NOT NULL THEN 'Verified and approved for public summary. ' || ${reviewNote} ELSE 'Review update; not approved for public display. ' || ${reviewNote} END
    FROM changed JOIN previous ON previous.id=changed.id
    RETURNING report_id
   `;
