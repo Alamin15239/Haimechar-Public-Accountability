@@ -21,10 +21,12 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 - Exact Origin checks on state-changing requests.
 - No public sign-up route.
 - Private queue API requires an authenticated session and uses `ADMIN_DATABASE_URL`.
+- Evidence metadata is readable only through explicitly granted columns; `storage_key` is not readable by the admin runtime role. No file download route exists yet.
+- Case activity and internal reviewer notes are stored in `report_events`; those notes are not part of the public verified-reports view.
 - Publication requires explicit publication consent, verified status, a neutral public summary, and an eligible case status.
 - Every review update creates an audit event.
 - Public site continues to read only the approved public view.
 
 ## Not yet enabled
 
-Do not treat this project as operational until the administrator completes an authenticated end-to-end sign-in, authorization, review and publication test. Evidence-file access is not enabled; evidence must remain private. Evidence-file access is not enabled; evidence must remain private.
+Do not treat this project as operational until the administrator completes an authenticated end-to-end sign-in, authorization, review and publication test. Evidence-file download and upload are not enabled; only safe attachment metadata can be reviewed. Evidence objects must remain private. Evidence-file access is not enabled; evidence must remain private.
