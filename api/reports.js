@@ -1,9 +1,14 @@
 const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
 const { verifyTurnstile } = require("./_lib/turnstile");
+const { consumeSubmissionSlot } = require("./_lib/rate-limit");
 
 const categories = new Set(["corruption","public_services","land","procurement","education","health","roads","environment","other"]);
 const cleanText = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const intakeConfigured = () => process.env.REPORT_INTAKE_ENABLED === "true"
+  && Boolean(process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY)
+  && typeof process.env.RATE_LIMIT_HMAC_SECRET === "string"
+  && Buffer.byteLength(process.env.RATE_LIMIT_HMAC_SECRET, "utf8") >= 32;
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -13,16 +18,32 @@ module.exports = async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (process.env.REPORT_INTAKE_ENABLED !== "true" || !process.env.TURNSTILE_SITE_KEY || !process.env.TURNSTILE_SECRET_KEY) {
+  if (!intakeConfigured()) {
     return res.status(503).json({ error: "Private report intake is not enabled yet." });
   }
-  const origin = req.headers.origin;
-  if (origin !== "https://haimechar-public-accountability.vercel.app") {
+  if (req.headers.origin !== "https://haimechar-public-accountability.vercel.app") {
     return res.status(403).json({ error: "Request origin not allowed" });
   }
+
   const body = req.body && typeof req.body === "object" ? req.body : {};
   if (cleanText(body.website, 200)) return res.status(400).json({ error: "Invalid submission" });
-  if (!(await verifyTurnstile(body.turnstileToken))) return res.status(400).json({ error: "Security verification failed. Please try again." });
+
+  const sql = neon(process.env.DATABASE_URL);
+  try {
+    const limit = await consumeSubmissionSlot(sql, req);
+    if (!limit.allowed) {
+      const retrySeconds = Math.max(1, Math.ceil((limit.resetAt.getTime() - Date.now()) / 1000));
+      res.setHeader("Retry-After", String(retrySeconds));
+      return res.status(429).json({ error: "Submission limit reached. Please try again later." });
+    }
+  } catch (error) {
+    console.error("Submission protection unavailable:", error?.message || "unknown error");
+    return res.status(503).json({ error: "Secure submission is temporarily unavailable. Please try again later." });
+  }
+
+  if (!(await verifyTurnstile(body.turnstileToken))) {
+    return res.status(400).json({ error: "Security verification failed. Please try again." });
+  }
 
   const category = cleanText(body.category, 40);
   const title = cleanText(body.title, 180);
@@ -43,13 +64,11 @@ module.exports = async function handler(req, res) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Invalid email address." });
   if (!anonymous && !name && !email && !phone) return res.status(400).json({ error: "Provide contact details or submit anonymously." });
   if (!contactConsent && (email || phone)) {
-    // Contact fields are discarded unless the reporter explicitly agrees to be contacted.
     return res.status(400).json({ error: "Please select contact consent or remove contact details." });
   }
 
   const reference = "HCP-" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
   try {
-    const sql = neon(process.env.DATABASE_URL);
     const rows = await sql`
       INSERT INTO public.reports
         (reference_code, category, title, description, location_text, incident_date,
