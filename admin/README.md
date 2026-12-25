@@ -11,7 +11,7 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 - `ADMIN_PASSWORD_HASH`: `<salt>:<hex-scrypt-hash>`, generated with Node's `crypto.scryptSync(password, salt, 64)`. Never store plaintext.
 - `ADMIN_SESSION_SECRET`: random 32+ byte secret.
 - `ADMIN_DATABASE_URL`: a dedicated least-privilege Neon role/connection string. Do not reuse the public site's database credential.
-- `TURNSTILE_SECRET_KEY` and `TURNSTILE_SITE_KEY`: Cloudflare Turnstile credentials.
+- Vercel deployment protection (team SSO) is enabled as the first access gate; the application password is the second gate.
 
 ## Security boundary
 
