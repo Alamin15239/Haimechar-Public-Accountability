@@ -13,7 +13,6 @@ CREATE INDEX IF NOT EXISTS report_intake_rate_limits_last_seen_idx
 ALTER TABLE public.report_intake_rate_limits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_intake_rate_limits FORCE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS runtime_report_intake_rate_limits ON public.report_intake_rate_limits;
 CREATE POLICY runtime_report_intake_rate_limits
   ON public.report_intake_rate_limits
   FOR ALL TO haimechar_runtime
@@ -21,5 +20,6 @@ CREATE POLICY runtime_report_intake_rate_limits
   WITH CHECK (true);
 
 REVOKE ALL ON public.report_intake_rate_limits FROM PUBLIC;
+REVOKE ALL ON public.report_intake_rate_limits FROM haimechar_admin;
 GRANT USAGE ON SCHEMA public TO haimechar_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.report_intake_rate_limits TO haimechar_runtime;
