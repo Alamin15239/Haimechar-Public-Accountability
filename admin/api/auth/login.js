@@ -14,7 +14,7 @@ module.exports=async function(req,res){
   const sql=neon(process.env.ADMIN_DATABASE_URL);
   const rows=await sql`
    WITH cleanup AS (
-    DELETE FROM public.admin_login_attempts WHERE attempted_at < now()-interval '24 hours'
+    DELETE FROM public.admin_login_attempts WHERE attempted_at < now()-interval '24 hours' RETURNING id
    ), inserted AS (
     INSERT INTO public.admin_login_attempts(email_fingerprint) VALUES(${fingerprint}) RETURNING id
    ), counts AS (
