@@ -26,6 +26,7 @@ async function consumeSubmissionSlot(sql, req) {
     WITH expired AS (
       DELETE FROM public.report_intake_rate_limits
       WHERE last_seen_at < now() - interval '48 hours'
+        AND address_digest <> ${digest}
     ),
     consumed AS (
       INSERT INTO public.report_intake_rate_limits
