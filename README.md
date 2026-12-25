@@ -32,7 +32,7 @@ The Vercel project has a sensitive `DATABASE_URL` environment variable for serve
 
 The public submission form remains intentionally disabled. The submission API now requires all of the following before it can accept a report:
 - Explicit `REPORT_INTAKE_ENABLED=true`.
-- Cloudflare Turnstile site and secret keys, with server-side hostname verification.
+- Cloudflare Turnstile site and secret keys, with server-side hostname verification. A managed Turnstile widget is configured for the canonical production hostname; the secret is stored only as a sensitive Vercel environment variable.
 - A server-only `RATE_LIMIT_HMAC_SECRET` (at least 32 bytes).
 - A valid trusted client IP supplied by the hosting platform.
 - An atomic limit of 8 submission attempts per address digest per hour; the digest is HMAC-SHA256 and the raw address is never persisted or logged.
@@ -41,7 +41,7 @@ The public submission form remains intentionally disabled. The submission API no
 
 The rate-limit table is protected by PostgreSQL row-level security and granted only to the runtime role. The separate admin role has no access to it. A rate-limit storage failure blocks intake rather than bypassing the protection.
 
-Do not enable `REPORT_INTAKE_ENABLED` until the Turnstile site is configured for the actual production hostname, the public privacy notice and consent wording are reviewed, evidence storage and malware scanning are ready if uploads are offered, and end-to-end tests have passed. File uploads remain disabled. No public intake is currently available.
+Do not enable `REPORT_INTAKE_ENABLED` until the public privacy notice and consent wording are reviewed, private evidence storage and malware scanning are ready if uploads are offered, and end-to-end tests have passed. Cloudflare R2 is not enabled on the account yet, so no evidence bucket or upload endpoint has been created. File uploads remain disabled. No public intake is currently available.
 
 Do not promise anonymity. Do not store raw IP addresses. Do not collect allegations or personal information until restricted administrator access, access revocation, retention and deletion procedures, abuse protection and notification controls are ready.
 
