@@ -6,7 +6,9 @@ const configured = {
   EVIDENCE_UPLOAD_ENABLED: "true",
   DATABASE_URL: "postgres://configured",
   R2_UPLOAD_GATEWAY_URL: "https://gateway.example",
-  R2_UPLOAD_GATEWAY_SECRET: "secret-value"
+  R2_UPLOAD_GATEWAY_SECRET: "secret-value",
+  EVIDENCE_SCANNER_URL: "https://scanner.example",
+  EVIDENCE_SCANNER_SECRET: "scanner-secret-value-that-is-long-enough-0123456789"
 };
 
 test("upload feature is disabled unless the exact explicit flag is true", () => {
@@ -17,7 +19,7 @@ test("upload feature is disabled unless the exact explicit flag is true", () => 
 });
 
 test("upload feature fails closed when any required server configuration is missing", () => {
-  for (const key of ["DATABASE_URL", "R2_UPLOAD_GATEWAY_URL", "R2_UPLOAD_GATEWAY_SECRET"]) {
+  for (const key of Object.keys(configured)) {
     const env = { ...configured };
     delete env[key];
     assert.equal(isEvidenceUploadEnabled(env), false, key);
