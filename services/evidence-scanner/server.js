@@ -145,6 +145,10 @@ if (require.main === module) {
   server.listen(PORT, "0.0.0.0", () => {
     // Vercel assigns port 80. Bind while privileged, then drop privileges.
     if (typeof process.getuid === "function" && process.getuid() === 0) {
+      // Keep read access to ClamAV's signature database after dropping root.
+      // initgroups must run before setgid/setuid to apply the scanner user's
+      // supplementary clamav group membership.
+      process.initgroups("scanner", "scanner");
       process.setgid("scanner");
       process.setuid("scanner");
     }
