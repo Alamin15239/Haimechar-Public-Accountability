@@ -4,7 +4,7 @@ Private ClamAV scanning service for evidence files uploaded to the civic account
 
 ## Runtime
 
-This project is deployed independently on Vercel using `Dockerfile.vercel`. The container runs an HTTP server on `$PORT` (default 80), installs ClamAV, refreshes virus signatures at startup, and refuses health checks when the signature database is older than 72 hours.
+This project is deployed independently on Vercel using `Dockerfile`. The container runs an HTTP server on `$PORT` (default 3000), installs ClamAV, refreshes virus signatures at startup, and refuses health checks when the signature database is older than 72 hours.
 
 ## Routes
 
