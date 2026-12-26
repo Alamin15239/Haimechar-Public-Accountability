@@ -2,15 +2,13 @@ const { neon } = require("@neondatabase/serverless");
 const { reserveUploadSlot, releaseUploadSlot } = require("./_lib/upload-sessions");
 const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
 const { readLimitedBody } = require("./_lib/read-limited-body");
+const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
 
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
 const GATEWAY_TIMEOUT_MS = 15000;
 
 function gatewayConfig() {
-  return process.env.EVIDENCE_UPLOAD_ENABLED === "true"
-    && Boolean(process.env.DATABASE_URL
-    && process.env.R2_UPLOAD_GATEWAY_URL
-    && process.env.R2_UPLOAD_GATEWAY_SECRET);
+  return isEvidenceUploadEnabled(process.env);
 }
 
 function bearerToken(req) {
