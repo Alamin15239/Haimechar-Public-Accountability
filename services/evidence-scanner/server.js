@@ -10,7 +10,6 @@ const { pipeline } = require("node:stream/promises");
 
 const PORT = Number(process.env.PORT || 80);
 const MAX_BYTES = 10 * 1024 * 1024;
-const KEY_PATTERN = /^quarantine\/[0-9a-f-]{36}$/i;
 const REQUEST_TIMEOUT_MS = 45000;
 const SCAN_TIMEOUT_MS = 30000;
 
@@ -30,47 +29,17 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req, maxBytes = 2048) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > maxBytes) throw Object.assign(new Error("Request too large"), { statusCode: 413 });
-    chunks.push(chunk);
-  }
-  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
-  catch { throw Object.assign(new Error("Invalid JSON"), { statusCode: 400 }); }
-}
-
-async function fetchQuarantinedObject(objectKey, destination) {
-  const base = process.env.R2_SCAN_SOURCE_URL;
-  const secret = process.env.R2_SCAN_SOURCE_SECRET;
-  if (!base || !secret) throw new Error("Scanner source is not configured");
-
-  const url = new URL("/scan-source", base);
-  url.searchParams.set("key", objectKey);
-  const response = await fetch(url, {
-    method: "GET",
-    headers: { Authorization: "Bearer " + secret },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    cache: "no-store",
-    redirect: "error"
-  });
-  if (!response.ok || !response.body) throw new Error("Quarantine source unavailable");
-
-  const declaredLength = Number(response.headers.get("content-length") || 0);
-  if (declaredLength > MAX_BYTES) throw new Error("Quarantined object exceeds size limit");
-
+async function writeBoundedBody(req, destination) {
   let received = 0;
   const limited = async function* () {
-    for await (const chunk of response.body) {
+    for await (const chunk of req) {
       received += chunk.length;
-      if (received > MAX_BYTES) throw new Error("Quarantined object exceeds size limit");
+      if (received > MAX_BYTES) throw Object.assign(new Error("Evidence exceeds 10 MiB"), { statusCode: 413 });
       yield chunk;
     }
   };
   await pipeline(limited(), fs.createWriteStream(destination, { flags: "wx", mode: 0o600 }));
-  if (!received) throw new Error("Quarantined object is empty");
+  if (!received) throw Object.assign(new Error("Evidence body is empty"), { statusCode: 400 });
 }
 
 function runClamScan(filePath) {
@@ -91,24 +60,20 @@ function runClamScan(filePath) {
 }
 
 async function handleScan(req, res) {
-  if (!equalSecret(req.headers.authorization?.startsWith("Bearer ") ? req.headers.authorization.slice(7) : "", process.env.SCANNER_SHARED_SECRET)) {
-    return send(res, 401, { error: "Unauthorized" });
-  }
-
-  let payload;
-  try { payload = await readJson(req); }
-  catch (error) { return send(res, error.statusCode || 400, { error: error.message }); }
-
-  const objectKey = payload && typeof payload.objectKey === "string" ? payload.objectKey : "";
-  if (!KEY_PATTERN.test(objectKey)) return send(res, 400, { error: "Invalid quarantine object key" });
+  const auth = req.headers.authorization?.startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
+  if (!equalSecret(auth, process.env.SCANNER_SHARED_SECRET)) return send(res, 401, { error: "Unauthorized" });
+  if (req.headers["content-type"] !== "application/octet-stream") return send(res, 415, { error: "Expected binary evidence body" });
+  const declaredLength = Number(req.headers["content-length"] || 0);
+  if (declaredLength > MAX_BYTES) return send(res, 413, { error: "Evidence exceeds 10 MiB" });
 
   const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "haimechar-scan-"));
   const filePath = path.join(directory, "evidence.bin");
   try {
-    await fetchQuarantinedObject(objectKey, filePath);
+    await writeBoundedBody(req, filePath);
     const status = await runClamScan(filePath);
     return send(res, 200, { ok: true, status });
   } catch (error) {
+    if (error.statusCode === 413 || error.statusCode === 400) return send(res, error.statusCode, { error: error.message });
     console.error("Evidence scan unavailable:", error?.message || "unknown error");
     return send(res, 503, { error: "Evidence scan unavailable" });
   } finally {
@@ -118,8 +83,7 @@ async function handleScan(req, res) {
 
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
-    const configured = Boolean(process.env.SCANNER_SHARED_SECRET && process.env.R2_SCAN_SOURCE_URL && process.env.R2_SCAN_SOURCE_SECRET);
-    if (!configured) return send(res, 503, { ok: false, service: "evidence-scanner" });
+    if (!process.env.SCANNER_SHARED_SECRET) return send(res, 503, { ok: false, service: "evidence-scanner" });
     return send(res, 200, { ok: true, service: "evidence-scanner" });
   }
   if (req.method === "POST" && req.url === "/scan") return handleScan(req, res);
@@ -127,8 +91,10 @@ const server = http.createServer(async (req, res) => {
   return send(res, 404, { error: "Not found" });
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log("Haimechar evidence scanner listening on " + PORT);
-});
+if (require.main === module) {
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log("Haimechar evidence scanner listening on " + PORT);
+  });
+}
 
-module.exports = { equalSecret, KEY_PATTERN, MAX_BYTES };
+module.exports = { equalSecret, MAX_BYTES };
