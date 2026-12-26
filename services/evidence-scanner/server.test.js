@@ -14,3 +14,8 @@ test("secret comparison accepts equal secrets only", () => {
 test("scanner byte limit remains 10 MiB", () => {
   assert.equal(MAX_BYTES, 10 * 1024 * 1024);
 });
+
+test("secret comparison handles UTF-8 byte lengths", () => {
+  assert.equal(equalSecret("🔐scanner", "🔐scanner"), true);
+  assert.equal(equalSecret("🔐scanner", "🔒scanner"), false);
+});
