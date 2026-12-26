@@ -4,14 +4,8 @@ const { verifyTurnstile } = require("./_lib/turnstile");
 const { consumeSubmissionSlot } = require("./_lib/rate-limit");
 const { createUploadCapability } = require("./_lib/upload-capability");
 const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
+const { validateReportPayload } = require("./_lib/report-validation");
 
-const categories = new Set(["corruption", "public_services", "land", "procurement", "education", "health", "roads", "environment", "other"]);
-const cleanText = (value) => typeof value === "string" ? value.trim() : "";
-const validDate = (value) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(value + "T00:00:00.000Z");
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-};
 const intakeConfigured = () => process.env.REPORT_INTAKE_ENABLED === "true"
   && Boolean(process.env.DATABASE_URL)
   && Boolean(process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY)
