@@ -6,9 +6,8 @@ const configured = {
   EVIDENCE_UPLOAD_ENABLED: "true",
   DATABASE_URL: "postgres://configured",
   R2_UPLOAD_GATEWAY_URL: "https://gateway.example",
-  R2_UPLOAD_GATEWAY_SECRET: "secret-value",
-  EVIDENCE_SCANNER_URL: "https://scanner.example",
-  EVIDENCE_SCANNER_SECRET: "scanner-secret-value-that-is-long-enough-0123456789"
+  R2_UPLOAD_GATEWAY_SECRET: "g".repeat(48),
+  BOUNCER_API_KEY: "bnc_live_" + "k".repeat(32)
 };
 
 test("upload feature is disabled unless the exact explicit flag is true", () => {
