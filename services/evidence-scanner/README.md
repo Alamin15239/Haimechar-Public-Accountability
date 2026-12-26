@@ -17,7 +17,7 @@ The scanner accepts bytes from the authenticated API only. It does not accept ob
 
 Configure `SCANNER_SHARED_SECRET` as an encrypted Vercel environment variable. Configure the same value as `EVIDENCE_SCANNER_SECRET` in the public API project. The secret must be at least 32 characters.
 
-The container runs as a dedicated `scanner` user with read-only access to the ClamAV signature group. CI verifies that the runtime user can inspect the downloaded signature database and bounds HTTP scan-test durations.\n\nThe public API must also set `EVIDENCE_SCANNER_URL` to the deployed scanner HTTPS URL. Evidence uploads remain disabled unless the explicit upload feature flag, database, gateway credentials, scanner URL, and scanner secret are all configured.
+The container runs as a dedicated `scanner` user with read-only access to the ClamAV signature group. CI verifies that the runtime user can inspect the downloaded signature database, checks the standard 68-byte EICAR test fixture, and bounds HTTP scan-test durations.\n\nThe public API must also set `EVIDENCE_SCANNER_URL` to the deployed scanner HTTPS URL. Evidence uploads remain disabled unless the explicit upload feature flag, database, gateway credentials, scanner URL, and scanner secret are all configured.
 
 ## Failure behavior
 
