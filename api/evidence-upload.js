@@ -5,7 +5,8 @@ const { readLimitedBody } = require("./_lib/read-limited-body");
 const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
 
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
-const GATEWAY_TIMEOUT_MS = 15000;\nconst SCANNER_TIMEOUT_MS = 45000;
+const GATEWAY_TIMEOUT_MS = 15000;
+const SCANNER_TIMEOUT_MS = 45000;
 
 function gatewayConfig() {
   return isEvidenceUploadEnabled(process.env);
