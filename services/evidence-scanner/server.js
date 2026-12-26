@@ -20,6 +20,13 @@ function equalSecret(actual, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+function hasFreshSignatures() {
+  const databasePath = ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"]
+    .find(file => fs.existsSync(file));
+  return Boolean(databasePath
+    && Date.now() - fs.statSync(databasePath).mtimeMs < 72 * 60 * 60 * 1000);
+}
+
 function send(res, status, body) {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -62,6 +69,7 @@ function runClamScan(filePath) {
 async function handleScan(req, res) {
   const auth = req.headers.authorization?.startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
   if (!equalSecret(auth, process.env.SCANNER_SHARED_SECRET)) return send(res, 401, { error: "Unauthorized" });
+  if (!hasFreshSignatures()) return send(res, 503, { error: "ClamAV signatures are unavailable or stale" });
   if (req.headers["content-type"] !== "application/octet-stream") return send(res, 415, { error: "Expected binary evidence body" });
   const declaredLength = Number(req.headers["content-length"] || 0);
   if (declaredLength > MAX_BYTES) return send(res, 413, { error: "Evidence exceeds 10 MiB" });
@@ -83,7 +91,7 @@ async function handleScan(req, res) {
 
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
-    if (!process.env.SCANNER_SHARED_SECRET) return send(res, 503, { ok: false, service: "evidence-scanner" });
+    if (!process.env.SCANNER_SHARED_SECRET || !hasFreshSignatures()) return send(res, 503, { ok: false, service: "evidence-scanner" });
     return send(res, 200, { ok: true, service: "evidence-scanner" });
   }
   if (req.method === "POST" && req.url === "/scan") return handleScan(req, res);
