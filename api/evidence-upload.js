@@ -128,7 +128,7 @@ module.exports = async function handler(req, res) {
 
     let scanStatus = "pending";
     try {
-      const result = await scanEvidence(uploadedObjectKey);
+      const result = await scanEvidence(inspected.bytes);
       if (result === "clean") {
         await sql`
           WITH evidence_updated AS (
