@@ -5,7 +5,7 @@ const { readLimitedBody } = require("./_lib/read-limited-body");
 const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
 
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
-const GATEWAY_TIMEOUT_MS = 15000;
+const GATEWAY_TIMEOUT_MS = 15000;\nconst SCANNER_TIMEOUT_MS = 45000;
 
 function gatewayConfig() {
   return isEvidenceUploadEnabled(process.env);
@@ -125,11 +125,61 @@ module.exports = async function handler(req, res) {
       INNER JOIN event_inserted ON event_inserted.report_id = evidence_inserted.report_id
     `;
     if (!inserted || inserted.length !== 1) throw new Error("Evidence metadata was not saved");
+
+    let scanStatus = "pending";
+    try {
+      const result = await scanEvidence(uploadedObjectKey);
+      if (result === "clean") {
+        await sql`
+          WITH evidence_updated AS (
+            UPDATE public.evidence_files
+            SET scan_status = 'clean', scanned_at = now()
+            WHERE id = ${inserted[0].id} AND scan_status = 'pending'
+            RETURNING report_id
+          )
+          INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+          SELECT report_id, 'system', 'evidence_scan_clean',
+            'ClamAV malware scan completed; evidence is clean.'
+          FROM evidence_updated
+        `;
+        scanStatus = "clean";
+      } else {
+        await sql`
+          WITH evidence_updated AS (
+            UPDATE public.evidence_files
+            SET scan_status = 'rejected', scanned_at = now()
+            WHERE id = ${inserted[0].id} AND scan_status = 'pending'
+            RETURNING report_id
+          )
+          INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+          SELECT report_id, 'system', 'evidence_scan_rejected',
+            'ClamAV detected malware; evidence was rejected.'
+          FROM evidence_updated
+        `;
+        scanStatus = "rejected";
+        try {
+          await gatewayRequest("/delete", {
+            method: "DELETE",
+            headers: {
+              Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ objectKey: uploadedObjectKey })
+          });
+        } catch (cleanupError) {
+          console.error("Rejected evidence cleanup failed:", cleanupError?.message || "unknown error");
+        }
+      }
+    } catch (scanError) {
+      // Fail closed: the evidence remains private and pending until a verified scan can complete.
+      console.error("Evidence scan deferred:", scanError?.message || "unknown error");
+    }
+
     return res.status(201).json({
       accepted: true,
       evidenceId: inserted[0].id,
       uploadedAt: inserted[0].uploaded_at,
-      scanStatus: "pending"
+      scanStatus
     });
   } catch (error) {
     console.error("Evidence upload failed:", error?.message || "unknown error");
