@@ -5,7 +5,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { spawn, execFileSync } = require("node:child_process");
 const { pipeline } = require("node:stream/promises");
 
 const PORT = Number(process.env.PORT || 3000);
@@ -20,15 +20,36 @@ function equalSecret(actual, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function hasFreshSignatures() {
-  try {
-    const databasePath = ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"]
-      .find(file => fs.existsSync(file));
-    return Boolean(databasePath
-      && Date.now() - fs.statSync(databasePath).mtimeMs < 72 * 60 * 60 * 1000);
-  } catch {
-    return false;
+function getSignatureInfo() {
+  for (const file of ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"]) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      // CVD/CLD metadata carries the signature build time. Filesystem mtimes
+      // can be preserved by container image layers and are not authoritative.
+      const output = execFileSync("sigtool", ["--info", file], {
+        encoding: "utf8",
+        timeout: 5000,
+        stdio: ["ignore", "pipe", "ignore"]
+      });
+      const buildTime = output.match(/^Build time:\\s*(.+)$/mi)?.[1]?.trim();
+      const version = output.match(/^Version:\\s*(\\d+)$/mi)?.[1];
+      const signatures = output.match(/^(?:Signatures|# of signatures):\\s*(\\d+)$/mi)?.[1];
+      const builtAt = buildTime ? Date.parse(buildTime) : NaN;
+      const ageMs = Date.now() - builtAt;
+      if (Number.isFinite(builtAt) && Number(version) > 0
+          && Number(signatures) > 0 && ageMs >= -5 * 60 * 1000
+          && ageMs < 72 * 60 * 60 * 1000) {
+        return { file, version: Number(version), signatures: Number(signatures), builtAt, ageHours: Math.round(ageMs / 3600000) };
+      }
+    } catch {
+      // Try the alternate database format; fail closed if neither validates.
+    }
   }
+  return null;
+}
+
+function hasFreshSignatures() {
+  return Boolean(getSignatureInfo());
 }
 
 function send(res, status, body) {
@@ -111,16 +132,16 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  const signatureFiles = ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"];
-  const signatureDiagnostics = signatureFiles.map(file => {
-    try {
-      const stat = fs.statSync(file);
-      return { file, exists: true, ageHours: Math.round((Date.now() - stat.mtimeMs) / 3600000) };
-    } catch {
-      return { file, exists: false };
-    }
-  });
-  console.log("Scanner readiness diagnostics:", JSON.stringify({ sharedSecretConfigured: Boolean(process.env.SCANNER_SHARED_SECRET), signatures: signatureDiagnostics }));
+  const signatureInfo = getSignatureInfo();
+  console.log("Scanner readiness diagnostics:", JSON.stringify({
+    sharedSecretConfigured: Boolean(process.env.SCANNER_SHARED_SECRET),
+    signatures: signatureInfo ? {
+      file: signatureInfo.file,
+      version: signatureInfo.version,
+      signatures: signatureInfo.signatures,
+      ageHours: signatureInfo.ageHours
+    } : { validAndFresh: false }
+  }));
   server.listen(PORT, "0.0.0.0", () => {
     // Vercel assigns port 80. Bind while privileged, then drop privileges.
     if (typeof process.getuid === "function" && process.getuid() === 0) {
