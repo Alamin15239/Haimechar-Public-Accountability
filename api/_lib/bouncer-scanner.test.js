@@ -133,3 +133,14 @@ test("missing Bouncer key never starts a scan", async () => {
   }), /API key is not configured/);
   assert.equal(calls, 0);
 });
+
+
+test("Bouncer poll URL must remain on the trusted API origin", async () => {
+  const badPoll = structuredClone(CREATED);
+  badPoll.data.poll_url = "https://evil.example/steal-scan";
+  const fetchImpl = fakeFetch([jsonResponse(badPoll, 201)]);
+  await assert.rejects(scanWithBouncer({
+    bytes: FILE, fileName: "report.pdf", mimeType: "application/pdf",
+    sha256: SHA, apiKey: API_KEY, fetchImpl
+  }), /untrusted poll URL/);
+});
