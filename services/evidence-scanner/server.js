@@ -20,6 +20,20 @@ function equalSecret(actual, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+function parseSignatureInfo(output, file, now = Date.now()) {
+  const buildTime = output.match(/^Build time:\s*(.+)$/mi)?.[1]?.trim();
+  const version = output.match(/^Version:\s*(\d+)$/mi)?.[1];
+  const signatures = output.match(/^(?:Signatures|# of signatures):\s*(\d+)$/mi)?.[1];
+  const builtAt = buildTime ? Date.parse(buildTime) : NaN;
+  const ageMs = now - builtAt;
+  if (Number.isFinite(builtAt) && Number(version) > 0
+      && Number(signatures) > 0 && ageMs >= -5 * 60 * 1000
+      && ageMs < 72 * 60 * 60 * 1000) {
+    return { file, version: Number(version), signatures: Number(signatures), builtAt, ageHours: Math.round(ageMs / 3600000) };
+  }
+  return null;
+}
+
 function getSignatureInfo() {
   for (const file of ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"]) {
     if (!fs.existsSync(file)) continue;
@@ -28,19 +42,11 @@ function getSignatureInfo() {
       // can be preserved by container image layers and are not authoritative.
       const output = execFileSync("sigtool", ["--info=" + file], {
         encoding: "utf8",
-        timeout: 5000,
+        timeout: 15000,
         stdio: ["ignore", "pipe", "ignore"]
       });
-      const buildTime = output.match(/^Build time:\\s*(.+)$/mi)?.[1]?.trim();
-      const version = output.match(/^Version:\\s*(\\d+)$/mi)?.[1];
-      const signatures = output.match(/^(?:Signatures|# of signatures):\\s*(\\d+)$/mi)?.[1];
-      const builtAt = buildTime ? Date.parse(buildTime) : NaN;
-      const ageMs = Date.now() - builtAt;
-      if (Number.isFinite(builtAt) && Number(version) > 0
-          && Number(signatures) > 0 && ageMs >= -5 * 60 * 1000
-          && ageMs < 72 * 60 * 60 * 1000) {
-        return { file, version: Number(version), signatures: Number(signatures), builtAt, ageHours: Math.round(ageMs / 3600000) };
-      }
+      const info = parseSignatureInfo(output, file);
+      if (info) return info;
     } catch {
       // Try the alternate database format; fail closed if neither validates.
     }
@@ -48,8 +54,18 @@ function getSignatureInfo() {
   return null;
 }
 
+let signatureInfoCache = null;
+let signatureInfoCheckedAt = 0;
+
 function hasFreshSignatures() {
-  return Boolean(getSignatureInfo());
+  const now = Date.now();
+  if (now - signatureInfoCheckedAt >= 15 * 60 * 1000) {
+    signatureInfoCache = getSignatureInfo();
+    signatureInfoCheckedAt = now;
+  }
+  const ageMs = signatureInfoCache ? now - signatureInfoCache.builtAt : Infinity;
+  return Boolean(signatureInfoCache && ageMs >= -5 * 60 * 1000
+    && ageMs < 72 * 60 * 60 * 1000);
 }
 
 function send(res, status, body) {
@@ -133,6 +149,8 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   const signatureInfo = getSignatureInfo();
+  signatureInfoCache = signatureInfo;
+  signatureInfoCheckedAt = Date.now();
   console.log("Scanner readiness diagnostics:", JSON.stringify({
     sharedSecretConfigured: Boolean(process.env.SCANNER_SHARED_SECRET),
     signatures: signatureInfo ? {
