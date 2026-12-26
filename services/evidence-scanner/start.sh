@@ -5,10 +5,6 @@ set -eu
 # /health and /scan remain fail-closed unless a recent database is present.
 freshclam --stdout || echo "WARNING: freshclam update failed; scanner health will enforce signature freshness" >&2
 
-# Vercel may launch containers with a non-root runtime UID. Only use gosu
-# when we actually have root privileges; otherwise keep the provided UID.
-if [ "$(id -u)" -eq 0 ]; then
-  exec gosu scanner node /app/server.js
-fi
-
+# Node must bind Vercel's assigned port (80) before dropping privileges.
+# server.js switches to the scanner user in the listen callback.
 exec node /app/server.js
