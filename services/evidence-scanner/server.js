@@ -111,6 +111,16 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
+  const signatureFiles = ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"];
+  const signatureDiagnostics = signatureFiles.map(file => {
+    try {
+      const stat = fs.statSync(file);
+      return { file, exists: true, ageHours: Math.round((Date.now() - stat.mtimeMs) / 3600000) };
+    } catch {
+      return { file, exists: false };
+    }
+  });
+  console.log("Scanner readiness diagnostics:", JSON.stringify({ sharedSecretConfigured: Boolean(process.env.SCANNER_SHARED_SECRET), signatures: signatureDiagnostics }));
   server.listen(PORT, "0.0.0.0", () => {
     // Vercel assigns port 80. Bind while privileged, then drop privileges.
     if (typeof process.getuid === "function" && process.getuid() === 0) {
