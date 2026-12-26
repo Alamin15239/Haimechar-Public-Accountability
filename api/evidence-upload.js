@@ -48,6 +48,40 @@ async function scanEvidence(bytes) {
   return result.status;
 }
 
+
+async function promoteEvidence(objectKey, sizeBytes, contentType) {
+  const response = await gatewayRequest("/promote", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ objectKey })
+  });
+  let result;
+  try { result = await response.json(); } catch { result = null; }
+  if (!response.ok || !result || result.ok !== true
+      || typeof result.objectKey !== "string"
+      || !/^evidence\/[0-9a-f-]{36}$/i.test(result.objectKey)
+      || result.sizeBytes !== sizeBytes
+      || result.contentType !== contentType) {
+    throw new Error("Private evidence promotion did not return a verified result");
+  }
+  return result.objectKey;
+}
+
+async function deleteQuarantineEvidence(objectKey) {
+  const response = await gatewayRequest("/delete", {
+    method: "DELETE",
+    headers: {
+      Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ objectKey })
+  });
+  if (!response.ok) throw new Error("Quarantine cleanup was not confirmed");
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -153,19 +187,34 @@ module.exports = async function handler(req, res) {
     try {
       const result = await scanEvidence(inspected.bytes);
       if (result === "clean") {
-        await sql`
+        const promotedObjectKey = await promoteEvidence(
+          uploadedObjectKey, inspected.sizeBytes, inspected.contentType
+        );
+        const updated = await sql`
           WITH evidence_updated AS (
             UPDATE public.evidence_files
-            SET scan_status = 'clean', scanned_at = now()
+            SET storage_key = ${promotedObjectKey}, scan_status = 'clean', scanned_at = now()
             WHERE id = ${inserted[0].id} AND scan_status = 'pending'
             RETURNING report_id
+          ),
+          event_inserted AS (
+            INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+            SELECT report_id, 'system', 'evidence_scan_clean',
+              'ClamAV malware scan completed; evidence promoted to private clean storage.'
+            FROM evidence_updated
+            RETURNING report_id
           )
-          INSERT INTO public.report_events (report_id, actor_id, event_type, note)
-          SELECT report_id, 'system', 'evidence_scan_clean',
-            'ClamAV malware scan completed; evidence is clean.'
-          FROM evidence_updated
+          SELECT report_id FROM event_inserted
         `;
+        if (!updated || updated.length !== 1) {
+          throw new Error("Clean evidence metadata could not be committed");
+        }
         scanStatus = "clean";
+        try {
+          await deleteQuarantineEvidence(uploadedObjectKey);
+        } catch (cleanupError) {
+          console.error("Promoted evidence quarantine cleanup failed:", cleanupError?.message || "unknown error");
+        }
       } else {
         await sql`
           WITH evidence_updated AS (
