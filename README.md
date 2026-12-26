@@ -16,6 +16,7 @@ The portal uses Neon PostgreSQL 17 in the Singapore region. The database is isol
 Schema migrations:
 - `db/migrations/001_initial_schema.sql`: private reports, evidence metadata, audit events and the consent/verification-gated public view.
 - `db/migrations/002_intake_rate_limits.sql`: privacy-preserving rate-limit state.
+- `db/migrations/003_report_upload_sessions.sql`: short-lived report-bound upload capabilities; apply before enabling any upload endpoint.
 
 Tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
@@ -41,7 +42,7 @@ The public submission form remains intentionally disabled. The submission API no
 
 The rate-limit table is protected by PostgreSQL row-level security and granted only to the runtime role. The separate admin role has no access to it. A rate-limit storage failure blocks intake rather than bypassing the protection.
 
-Do not enable `REPORT_INTAKE_ENABLED` until the public privacy notice and consent wording are reviewed, private evidence storage and malware scanning are ready if uploads are offered, and end-to-end tests have passed. A private Cloudflare R2 bucket (`haimechar-private-evidence`) and a Worker upload gateway have been provisioned. The bucket's public `r2.dev` endpoint is disabled. However, the gateway's shared bearer secret is not yet configured, and malware scanning, evidence metadata persistence, authenticated retrieval and end-to-end upload tests are not complete. The gateway therefore rejects uploads until its secret is configured. File uploads and public intake remain disabled.
+Do not enable `REPORT_INTAKE_ENABLED` until the public privacy notice and consent wording are reviewed, private evidence storage and malware scanning are ready if uploads are offered, and end-to-end tests have passed. A private Cloudflare R2 bucket (`haimechar-private-evidence`) and a Worker upload gateway have been provisioned. The bucket's public `r2.dev` endpoint is disabled. The gateway's shared bearer secret and private R2 binding are configured. The gateway health endpoint has not yet been independently verified, and malware scanning, upload-session issuance/consumption, evidence metadata persistence, authenticated retrieval and end-to-end upload tests are not complete. File uploads and public intake remain disabled.
 
 Do not promise anonymity. Do not store raw IP addresses. Do not collect allegations or personal information until restricted administrator access, access revocation, retention and deletion procedures, abuse protection and notification controls are ready.
 
