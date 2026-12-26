@@ -21,6 +21,8 @@ permissions:
 jobs:
   scanner-tests:
     runs-on: ubuntu-latest
+    env:
+      SCANNER_TEST_SECRET: "ci-only-test-secret-not-used-in-production-0123456789"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,3 +38,20 @@ jobs:
           node --check services/evidence-scanner/server.js
           node --check api/evidence-upload.js
           node --check api/_lib/evidence-upload-config.js
+      - name: Build Vercel container image
+        working-directory: services/evidence-scanner
+        run: docker build -f Dockerfile.vercel -t haimechar-evidence-scanner:ci .
+      - name: Verify clean and infected scan outcomes
+        run: |
+          docker run -d --name haimechar-scanner-ci -p 127.0.0.1:8080:80 -e SCANNER_SHARED_SECRET="$SCANNER_TEST_SECRET" haimechar-evidence-scanner:ci
+          cleanup() { docker rm -f haimechar-scanner-ci >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:8080/health >/dev/null; then break; fi
+            sleep 3
+          done
+          curl --fail http://127.0.0.1:8080/health
+          printf 'harmless evidence sample\n' > /tmp/clean-evidence.bin
+          curl --silent --show-error --fail -X POST http://127.0.0.1:8080/scan -H "Authorization: Bearer $SCANNER_TEST_SECRET" -H "Content-Type: application/octet-stream" --data-binary @/tmp/clean-evidence.bin | grep -q '"status":"clean"'
+          printf 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > /tmp/eicar-test.bin
+          curl --silent --show-error --fail -X POST http://127.0.0.1:8080/scan -H "Authorization: Bearer $SCANNER_TEST_SECRET" -H "Content-Type: application/octet-stream" --data-binary @/tmp/eicar-test.bin | grep -q '"status":"infected"'
