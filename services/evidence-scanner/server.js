@@ -106,6 +106,11 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, "0.0.0.0", () => {
+    // Vercel assigns port 80. Bind while privileged, then drop privileges.
+    if (typeof process.getuid === "function" && process.getuid() === 0) {
+      process.setgid("scanner");
+      process.setuid("scanner");
+    }
     console.log("Haimechar evidence scanner listening on " + PORT);
   });
 }
