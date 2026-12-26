@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "services/evidence-scanner/**"
+      - "cloudflare/evidence-gateway/**"
       - "api/evidence-upload.js"
       - "api/_lib/evidence-upload-config.js"
       - "api/_lib/evidence-upload-config.test.js"
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "services/evidence-scanner/**"
+      - "cloudflare/evidence-gateway/**"
       - "api/evidence-upload.js"
       - "api/_lib/evidence-upload-config.js"
       - "api/_lib/evidence-upload-config.test.js"
@@ -34,6 +36,8 @@ jobs:
         run: npm test
       - name: Test upload feature gate
         run: node --test api/_lib/evidence-upload-config.test.js
+      - name: Test private R2 evidence gateway
+        run: node --test cloudflare/evidence-gateway/worker.test.mjs
       - name: Check JavaScript syntax
         run: |
           node --check services/evidence-scanner/server.js
