@@ -110,3 +110,16 @@ test("delete endpoint only accepts quarantine keys", async () => {
   const response = await worker.fetch(request("/delete", "DELETE", { objectKey: "evidence/" + ID }), env(bucket));
   assert.equal(response.status, 400);
 });
+
+
+test("promotion refuses rejected or otherwise non-pending objects", async () => {
+  const bucket = new MemoryBucket();
+  const sourceKey = "quarantine/" + ID;
+  await bucket.put(sourceKey, encoder.encode("rejected evidence"), {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "rejected" }
+  });
+  const response = await worker.fetch(request("/promote", "POST", { objectKey: sourceKey }), env(bucket));
+  assert.equal(response.status, 409);
+  assert.equal(bucket.items.has("evidence/" + ID), false);
+});
