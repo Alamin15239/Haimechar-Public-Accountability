@@ -8,12 +8,11 @@ const valid = {
   EVIDENCE_UPLOAD_ENABLED: "true",
   DATABASE_URL: "postgres://runtime:secret@example.test/db",
   R2_UPLOAD_GATEWAY_URL: "https://gateway.example.test",
-  R2_UPLOAD_GATEWAY_SECRET: "gateway-secret",
-  EVIDENCE_SCANNER_URL: "https://scanner.example.test",
-  EVIDENCE_SCANNER_SECRET: "s".repeat(48)
+  R2_UPLOAD_GATEWAY_SECRET: "g".repeat(48),
+  BOUNCER_API_KEY: "bnc_live_" + "k".repeat(32)
 };
 
-test("uploads require every server-side dependency and explicit enable flag", () => {
+test("uploads require the managed Bouncer scanner, private gateway, database, and explicit enable flag", () => {
   assert.equal(isEvidenceUploadEnabled(valid), true);
   assert.equal(isEvidenceUploadEnabled({ ...valid, EVIDENCE_UPLOAD_ENABLED: "false" }), false);
   for (const key of Object.keys(valid)) {
@@ -23,12 +22,13 @@ test("uploads require every server-side dependency and explicit enable flag", ()
   }
 });
 
-test("scanner and gateway endpoints must be HTTPS URLs without credentials or query strings", () => {
-  assert.equal(isEvidenceUploadEnabled({ ...valid, EVIDENCE_SCANNER_URL: "http://scanner.example.test" }), false);
-  assert.equal(isEvidenceUploadEnabled({ ...valid, EVIDENCE_SCANNER_URL: "https://user:pass@scanner.example.test" }), false);
-  assert.equal(isEvidenceUploadEnabled({ ...valid, R2_UPLOAD_GATEWAY_URL: "https://gateway.example.test/?token=x" }), false);
+test("Bouncer key must use the live key prefix", () => {
+  assert.equal(isEvidenceUploadEnabled({ ...valid, BOUNCER_API_KEY: "test_" + "k".repeat(32) }), false);
+  assert.equal(isEvidenceUploadEnabled({ ...valid, BOUNCER_API_KEY: "bnc_live_short" }), false);
 });
 
-test("scanner shared secret must be at least 32 characters", () => {
-  assert.equal(isEvidenceUploadEnabled({ ...valid, EVIDENCE_SCANNER_SECRET: "short" }), false);
+test("gateway endpoint must be HTTPS without credentials or query strings", () => {
+  assert.equal(isEvidenceUploadEnabled({ ...valid, R2_UPLOAD_GATEWAY_URL: "http://gateway.example.test" }), false);
+  assert.equal(isEvidenceUploadEnabled({ ...valid, R2_UPLOAD_GATEWAY_URL: "https://user:pass@gateway.example.test" }), false);
+  assert.equal(isEvidenceUploadEnabled({ ...valid, R2_UPLOAD_GATEWAY_URL: "https://gateway.example.test/?token=x" }), false);
 });
