@@ -1,8 +1,9 @@
 const categories = new Set(["corruption", "public_services", "land", "procurement", "education", "health", "roads", "environment", "other"]);
+const optionalTextFields = ["location", "incidentDate", "name", "email", "phone", "website"];
 const cleanText = (value) => typeof value === "string" ? value.trim() : "";
 
 function validDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
@@ -10,6 +11,11 @@ function validDate(value) {
 function validateReportPayload(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { error: "Invalid submission format" };
+  }
+  for (const field of optionalTextFields) {
+    if (body[field] !== undefined && body[field] !== null && typeof body[field] !== "string") {
+      return { error: "Invalid field format." };
+    }
   }
   if (cleanText(body.website)) return { error: "Invalid submission" };
 
@@ -45,7 +51,7 @@ function validateReportPayload(body) {
   if (incidentDate && !validDate(incidentDate)) {
     return { error: "Invalid incident date." };
   }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
     return { error: "Invalid email address." };
   }
   if (!anonymous && !name && !email && !phone) {
