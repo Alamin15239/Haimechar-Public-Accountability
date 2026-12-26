@@ -21,10 +21,14 @@ function equalSecret(actual, expected) {
 }
 
 function hasFreshSignatures() {
-  const databasePath = ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"]
-    .find(file => fs.existsSync(file));
-  return Boolean(databasePath
-    && Date.now() - fs.statSync(databasePath).mtimeMs < 72 * 60 * 60 * 1000);
+  try {
+    const databasePath = ["/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"]
+      .find(file => fs.existsSync(file));
+    return Boolean(databasePath
+      && Date.now() - fs.statSync(databasePath).mtimeMs < 72 * 60 * 60 * 1000);
+  } catch {
+    return false;
+  }
 }
 
 function send(res, status, body) {
@@ -74,9 +78,10 @@ async function handleScan(req, res) {
   const declaredLength = Number(req.headers["content-length"] || 0);
   if (declaredLength > MAX_BYTES) return send(res, 413, { error: "Evidence exceeds 10 MiB" });
 
-  const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "haimechar-scan-"));
-  const filePath = path.join(directory, "evidence.bin");
+  let directory;
   try {
+    directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "haimechar-scan-"));
+    const filePath = path.join(directory, "evidence.bin");
     await writeBoundedBody(req, filePath);
     const status = await runClamScan(filePath);
     return send(res, 200, { ok: true, status });
@@ -85,7 +90,7 @@ async function handleScan(req, res) {
     console.error("Evidence scan unavailable:", error?.message || "unknown error");
     return send(res, 503, { error: "Evidence scan unavailable" });
   } finally {
-    await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+    if (directory) await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
   }
 }
 
