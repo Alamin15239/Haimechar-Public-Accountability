@@ -8,7 +8,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { pipeline } = require("node:stream/promises");
 
-const PORT = Number(process.env.PORT || 80);
+const PORT = Number(process.env.PORT || 3000);
 const MAX_BYTES = 10 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 45000;
 const SCAN_TIMEOUT_MS = 30000;
