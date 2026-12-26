@@ -57,6 +57,22 @@ test("rejects a honeypot submission", () => {
   assert.equal(result.error, "Invalid submission");
 });
 
+test("rejects non-string optional text fields", () => {
+  for (const field of ["location", "incidentDate", "name", "email", "phone", "website"]) {
+    const result = validateReportPayload({ ...validPayload(), [field]: 123 });
+    assert.equal(result.error, "Invalid field format.", field);
+  }
+});
+
+test("allows omitted and null optional text fields", () => {
+  const result = validateReportPayload({
+    ...validPayload(), location: null, name: null, email: null, phone: null
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.value.location, null);
+  assert.equal(result.value.name, null);
+});
+
 test("rejects non-object payloads", () => {
   assert.equal(validateReportPayload(null).error, "Invalid submission format");
   assert.equal(validateReportPayload([]).error, "Invalid submission format");
