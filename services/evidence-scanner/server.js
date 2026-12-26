@@ -95,6 +95,7 @@ async function handleScan(req, res) {
 }
 
 const server = http.createServer(async (req, res) => {
+  console.log("Scanner request routing diagnostic:", JSON.stringify({ method: req.method, url: req.url, host: req.headers.host, forwardedUri: req.headers["x-forwarded-uri"], originalUri: req.headers["x-original-uri"], vercelOriginalUrl: req.headers["x-vercel-original-url"], forwardedPath: req.headers["x-forwarded-path"], invokePath: req.headers["x-invoke-path"], matchedPath: req.headers["x-matched-path"] }));
   if (req.method === "GET" && req.url === "/health") {
     if (!process.env.SCANNER_SHARED_SECRET || !hasFreshSignatures()) return send(res, 503, { ok: false, service: "evidence-scanner" });
     return send(res, 200, { ok: true, service: "evidence-scanner" });
