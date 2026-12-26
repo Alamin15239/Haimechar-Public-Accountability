@@ -26,6 +26,28 @@ async function gatewayRequest(path, options) {
   });
 }
 
+async function scanEvidence(bytes) {
+  const base = process.env.EVIDENCE_SCANNER_URL.replace(/\\/+$/, "");
+  const response = await fetch(base + "/scan", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + process.env.EVIDENCE_SCANNER_SECRET,
+      "Content-Type": "application/octet-stream"
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(SCANNER_TIMEOUT_MS),
+    cache: "no-store",
+    redirect: "error"
+  });
+  let result;
+  try { result = await response.json(); } catch { result = null; }
+  if (!response.ok || !result || result.ok !== true
+      || !["clean", "infected"].includes(result.status)) {
+    throw new Error("Evidence scanner did not return a verified result");
+  }
+  return result.status;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
   res.setHeader("X-Content-Type-Options", "nosniff");
