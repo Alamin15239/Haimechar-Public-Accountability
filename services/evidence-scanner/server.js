@@ -26,7 +26,7 @@ function getSignatureInfo() {
     try {
       // CVD/CLD metadata carries the signature build time. Filesystem mtimes
       // can be preserved by container image layers and are not authoritative.
-      const output = execFileSync("sigtool", ["--info", file], {
+      const output = execFileSync("sigtool", ["--info=" + file], {
         encoding: "utf8",
         timeout: 5000,
         stdio: ["ignore", "pipe", "ignore"]
