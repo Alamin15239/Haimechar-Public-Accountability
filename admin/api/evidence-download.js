@@ -1,0 +1,133 @@
+const { neon } = require("@neondatabase/serverless");
+const { Readable } = require("stream");
+const { requireAdmin, config, originAllowed } = require("./_lib/auth");
+
+const MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+]);
+
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Download-Options", "noopen");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+  if (!config()) return res.status(503).json({ error: "Administrator access is not configured" });
+  const actor = requireAdmin(req, res);
+  if (!actor) return;
+  if (req.headers.origin && !originAllowed(req)) {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+
+  const id = String(req.query?.id || "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return res.status(400).json({ error: "Invalid evidence reference" });
+  }
+
+  const gatewayUrl = process.env.R2_UPLOAD_GATEWAY_URL;
+  const gatewaySecret = process.env.R2_UPLOAD_GATEWAY_SECRET;
+  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
+      || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
+    return res.status(503).json({ error: "Private evidence access is not configured" });
+  }
+
+  try {
+    const sql = neon(process.env.ADMIN_DATABASE_URL);
+    const rows = await sql`
+      SELECT id, report_id, storage_key, original_filename, content_type, size_bytes
+      FROM public.evidence_files
+      WHERE id = ${id} AND scan_status = 'clean'
+      LIMIT 1
+    `;
+    if (!rows || rows.length !== 1) return res.status(404).json({ error: "Clean evidence was not found" });
+
+    const evidence = rows[0];
+    if (typeof evidence.storage_key !== "string"
+        || !/^evidence\/[0-9a-f-]{36}$/i.test(evidence.storage_key)) {
+      return res.status(404).json({ error: "Evidence is not available for download" });
+    }
+
+    const size = Number(evidence.size_bytes);
+    const contentType = String(evidence.content_type || "").toLowerCase();
+    if (!Number.isSafeInteger(size) || size < 1 || size > MAX_BYTES
+        || !ALLOWED_TYPES.has(contentType)) {
+      return res.status(415).json({ error: "Evidence metadata is invalid" });
+    }
+
+    const base = gatewayUrl.replace(/\/+$/, "");
+    const upstream = await fetch(base + "/download", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + gatewaySecret,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ objectKey: evidence.storage_key }),
+      signal: AbortSignal.timeout(60000),
+      cache: "no-store",
+      redirect: "error"
+    });
+
+    if (upstream.status === 404) return res.status(404).json({ error: "Evidence is no longer available" });
+    if (!upstream.ok || !upstream.body) {
+      console.error("Private evidence gateway returned status", upstream.status);
+      return res.status(503).json({ error: "Evidence download is temporarily unavailable" });
+    }
+
+    const upstreamType = String(upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const upstreamSize = Number(upstream.headers.get("content-length") || 0);
+    if (upstreamType !== contentType || upstreamSize !== size) {
+      await upstream.body.cancel().catch(() => {});
+      return res.status(502).json({ error: "Evidence integrity metadata did not match" });
+    }
+
+    // Audit the authorized request before any evidence bytes are released.
+    await sql`
+      INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+      VALUES (
+        ${evidence.report_id},
+        ${actor.email},
+        'evidence_download_authorized',
+        'Administrator requested a clean evidence download through the private gateway.'
+      )
+    `;
+
+    const rawName = String(evidence.original_filename || "evidence-" + id);
+    const filename = rawName
+      .replace(/[\r\n"]/g, "_")
+      .replace(/[^A-Za-z0-9._-]/g, "_")
+      .slice(0, 120) || "evidence-" + id;
+
+    res.writeHead(200, {
+      "Content-Type": contentType,
+      "Content-Length": String(size),
+      "Content-Disposition": 'attachment; filename="' + filename + '"',
+      "Cache-Control": "private, no-store, max-age=0",
+      "Pragma": "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      "X-Download-Options": "noopen",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
+    });
+
+    const stream = Readable.fromWeb(upstream.body);
+    stream.on("error", error => {
+      console.error("Private evidence stream failed:", error?.message || "unknown error");
+      res.destroy(error);
+    });
+    stream.pipe(res);
+  } catch (error) {
+    console.error("Admin evidence download failed:", error?.message || "unknown error");
+    if (!res.headersSent) return res.status(503).json({ error: "Evidence download is temporarily unavailable" });
+    res.destroy(error);
+  }
+};
