@@ -15,9 +15,10 @@ function isEvidenceUploadEnabled(env = process.env) {
     && env.EVIDENCE_UPLOAD_ENABLED === "true"
     && typeof env.DATABASE_URL === "string" && env.DATABASE_URL.length > 0
     && isHttpsUrl(env.R2_UPLOAD_GATEWAY_URL)
-    && typeof env.R2_UPLOAD_GATEWAY_SECRET === "string" && env.R2_UPLOAD_GATEWAY_SECRET.length > 0
-    && isHttpsUrl(env.EVIDENCE_SCANNER_URL)
-    && typeof env.EVIDENCE_SCANNER_SECRET === "string" && env.EVIDENCE_SCANNER_SECRET.length >= 32);
+    && typeof env.R2_UPLOAD_GATEWAY_SECRET === "string" && env.R2_UPLOAD_GATEWAY_SECRET.length >= 32
+    && typeof env.BOUNCER_API_KEY === "string"
+    && env.BOUNCER_API_KEY.startsWith("bnc_live_")
+    && env.BOUNCER_API_KEY.length >= 20);
 }
 
 module.exports = { isEvidenceUploadEnabled };
