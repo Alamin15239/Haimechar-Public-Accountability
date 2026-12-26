@@ -21,6 +21,7 @@ permissions:
 jobs:
   scanner-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     env:
       SCANNER_TEST_SECRET: "ci-only-test-secret-not-used-in-production-0123456789"
     steps:
@@ -41,6 +42,14 @@ jobs:
       - name: Build Vercel container image
         working-directory: services/evidence-scanner
         run: docker build -f Dockerfile -t haimechar-evidence-scanner:ci .
+      - name: Verify ClamAV database is readable by the runtime user
+        working-directory: services/evidence-scanner
+        run: |
+          docker run --rm --entrypoint sh haimechar-evidence-scanner:ci -c '
+            id scanner
+            ls -l /var/lib/clamav
+            gosu scanner sigtool --info=/var/lib/clamav/daily.cvd
+          '
       - name: Verify clean and infected scan outcomes
         shell: bash
         run: |
@@ -51,7 +60,7 @@ jobs:
 
           health=""
           for attempt in $(seq 1 40); do
-            health="$(curl --silent --show-error http://127.0.0.1:8080/health || true)"
+            health="$(curl --connect-timeout 2 --max-time 8 --silent --show-error http://127.0.0.1:8080/health || true)"
             if printf '%s' "$health" | grep -q '"ok":true'; then break; fi
             sleep 3
           done
@@ -63,11 +72,11 @@ jobs:
           printf '%s\n' "$health"
 
           printf 'harmless evidence sample\n' > /tmp/clean-evidence.bin
-          clean_result="$(curl --silent --show-error --fail -X POST http://127.0.0.1:8080/scan -H "Authorization: Bearer $SCANNER_TEST_SECRET" -H "Content-Type: application/octet-stream" --data-binary @/tmp/clean-evidence.bin)"
+          clean_result="$(curl --connect-timeout 2 --max-time 45 --silent --show-error --fail -X POST http://127.0.0.1:8080/scan -H "Authorization: Bearer $SCANNER_TEST_SECRET" -H "Content-Type: application/octet-stream" --data-binary @/tmp/clean-evidence.bin)"
           printf '%s\n' "$clean_result"
           printf '%s' "$clean_result" | grep -q '"status":"clean"'
 
           printf '%s' 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > /tmp/eicar-test.bin
-          infected_result="$(curl --silent --show-error --fail -X POST http://127.0.0.1:8080/scan -H "Authorization: Bearer $SCANNER_TEST_SECRET" -H "Content-Type: application/octet-stream" --data-binary @/tmp/eicar-test.bin)"
+          infected_result="$(curl --connect-timeout 2 --max-time 45 --silent --show-error --fail -X POST http://127.0.0.1:8080/scan -H "Authorization: Bearer $SCANNER_TEST_SECRET" -H "Content-Type: application/octet-stream" --data-binary @/tmp/eicar-test.bin)"
           printf '%s\n' "$infected_result"
           printf '%s' "$infected_result" | grep -q '"status":"infected"'
