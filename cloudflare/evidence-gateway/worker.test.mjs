@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.mjs";
+
+const SECRET = "worker-test-secret-with-more-than-32-characters";
+const ID = "6d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6a";
+const encoder = new TextEncoder();
+
+class MemoryBucket {
+  constructor() { this.items = new Map(); }
+  async put(key, value, options = {}) {
+    const bytes = new Uint8Array(await new Response(value).arrayBuffer());
+    this.items.set(key, {
+      bytes,
+      size: bytes.byteLength,
+      httpMetadata: options.httpMetadata || {},
+      customMetadata: options.customMetadata || {}
+    });
+    return { key, size: bytes.byteLength };
+  }
+  async get(key) {
+    const item = this.items.get(key);
+    if (!item) return null;
+    return {
+      body: new Response(item.bytes).body,
+      size: item.size,
+      httpMetadata: item.httpMetadata,
+      customMetadata: item.customMetadata
+    };
+  }
+  async head(key) {
+    const item = this.items.get(key);
+    if (!item) return null;
+    return {
+      size: item.size,
+      httpMetadata: item.httpMetadata,
+      customMetadata: item.customMetadata
+    };
+  }
+  async delete(key) { this.items.delete(key); }
+}
+
+function env(bucket = new MemoryBucket()) {
+  return { EVIDENCE_BUCKET: bucket, UPLOAD_GATEWAY_SECRET: SECRET };
+}
+
+function request(path, method, body, secret = SECRET) {
+  return new Request("https://gateway.test" + path, {
+    method,
+    headers: {
+      Authorization: "Bearer " + secret,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+}
+
+test("gateway rejects requests without the shared secret", async () => {
+  const response = await worker.fetch(request("/promote", "POST", { objectKey: "quarantine/" + ID }, "wrong-secret"), env());
+  assert.equal(response.status, 401);
+});
+
+test("promotion copies only quarantined evidence into the clean namespace", async () => {
+  const bucket = new MemoryBucket();
+  const sourceKey = "quarantine/" + ID;
+  await bucket.put(sourceKey, encoder.encode("private evidence"), {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "pending" }
+  });
+  const response = await worker.fetch(request("/promote", "POST", { objectKey: sourceKey }), env(bucket));
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.objectKey, "evidence/" + ID);
+  assert.equal(bucket.items.has(sourceKey), true);
+  assert.equal(bucket.items.get("evidence/" + ID).customMetadata.scanStatus, "clean");
+});
+
+test("download is restricted to promoted clean evidence", async () => {
+  const bucket = new MemoryBucket();
+  const cleanKey = "evidence/" + ID;
+  const pendingKey = "evidence/11111111-2222-4333-8444-555555555555";
+  await bucket.put(cleanKey, encoder.encode("clean evidence"), {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "clean" }
+  });
+  await bucket.put(pendingKey, encoder.encode("pending evidence"), {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "pending" }
+  });
+
+  const clean = await worker.fetch(request("/download", "POST", { objectKey: cleanKey }), env(bucket));
+  assert.equal(clean.status, 200);
+  assert.equal(clean.headers.get("Content-Type"), "application/pdf");
+  assert.equal(await clean.text(), "clean evidence");
+
+  const pending = await worker.fetch(request("/download", "POST", { objectKey: pendingKey }), env(bucket));
+  assert.equal(pending.status, 404);
+});
+
+test("download rejects quarantine keys and promotion rejects evidence keys", async () => {
+  const bucket = new MemoryBucket();
+  const download = await worker.fetch(request("/download", "POST", { objectKey: "quarantine/" + ID }), env(bucket));
+  const promote = await worker.fetch(request("/promote", "POST", { objectKey: "evidence/" + ID }), env(bucket));
+  assert.equal(download.status, 400);
+  assert.equal(promote.status, 400);
+});
+
+test("delete endpoint only accepts quarantine keys", async () => {
+  const bucket = new MemoryBucket();
+  const response = await worker.fetch(request("/delete", "DELETE", { objectKey: "evidence/" + ID }), env(bucket));
+  assert.equal(response.status, 400);
+});
