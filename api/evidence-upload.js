@@ -3,10 +3,10 @@ const { reserveUploadSlot, releaseUploadSlot } = require("./_lib/upload-sessions
 const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
 const { readLimitedBody } = require("./_lib/read-limited-body");
 const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
+const { scanWithBouncer } = require("./_lib/bouncer-scanner");
 
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
 const GATEWAY_TIMEOUT_MS = 15000;
-const SCANNER_TIMEOUT_MS = 45000;
 
 function gatewayConfig() {
   return isEvidenceUploadEnabled(process.env);
@@ -26,28 +26,15 @@ async function gatewayRequest(path, options) {
   });
 }
 
-async function scanEvidence(bytes) {
-  const base = process.env.EVIDENCE_SCANNER_URL.replace(/\/+$/, "");
-  const response = await fetch(base + "/scan", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + process.env.EVIDENCE_SCANNER_SECRET,
-      "Content-Type": "application/octet-stream"
-    },
-    body: bytes,
-    signal: AbortSignal.timeout(SCANNER_TIMEOUT_MS),
-    cache: "no-store",
-    redirect: "error"
+async function scanEvidence(inspected) {
+  return scanWithBouncer({
+    bytes: inspected.bytes,
+    fileName: inspected.originalFilename,
+    mimeType: inspected.contentType,
+    sha256: inspected.sha256Hex,
+    apiKey: process.env.BOUNCER_API_KEY
   });
-  let result;
-  try { result = await response.json(); } catch { result = null; }
-  if (!response.ok || !result || result.ok !== true
-      || !["clean", "infected"].includes(result.status)) {
-    throw new Error("Evidence scanner did not return a verified result");
-  }
-  return result.status;
 }
-
 
 async function promoteEvidence(objectKey, sizeBytes, contentType) {
   const response = await gatewayRequest("/promote", {
@@ -185,7 +172,7 @@ module.exports = async function handler(req, res) {
 
     let scanStatus = "pending";
     try {
-      const result = await scanEvidence(inspected.bytes);
+      const result = await scanEvidence(inspected);
       if (result === "clean") {
         const promotedObjectKey = await promoteEvidence(
           uploadedObjectKey, inspected.sizeBytes, inspected.contentType
@@ -200,7 +187,7 @@ module.exports = async function handler(req, res) {
           event_inserted AS (
             INSERT INTO public.report_events (report_id, actor_id, event_type, note)
             SELECT report_id, 'system', 'evidence_scan_clean',
-              'ClamAV malware scan completed; evidence promoted to private clean storage.'
+              'Bouncer malware scan completed; evidence promoted to private clean storage.'
             FROM evidence_updated
             RETURNING report_id
           )
@@ -225,7 +212,7 @@ module.exports = async function handler(req, res) {
           )
           INSERT INTO public.report_events (report_id, actor_id, event_type, note)
           SELECT report_id, 'system', 'evidence_scan_rejected',
-            'ClamAV detected malware; evidence was rejected.'
+            'Bouncer returned a suspicious or malicious verdict; evidence was rejected.'
           FROM evidence_updated
         `;
         scanStatus = "rejected";
