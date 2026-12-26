@@ -1,0 +1,38 @@
+name: Evidence scanner checks
+
+on:
+  pull_request:
+    paths:
+      - "services/evidence-scanner/**"
+      - "api/evidence-upload.js"
+      - "api/_lib/evidence-upload-config.js"
+      - "api/_lib/evidence-upload-config.test.js"
+  push:
+    branches: [main]
+    paths:
+      - "services/evidence-scanner/**"
+      - "api/evidence-upload.js"
+      - "api/_lib/evidence-upload-config.js"
+      - "api/_lib/evidence-upload-config.test.js"
+
+permissions:
+  contents: read
+
+jobs:
+  scanner-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test scanner service
+        working-directory: services/evidence-scanner
+        run: npm test
+      - name: Test upload feature gate
+        run: node --test api/_lib/evidence-upload-config.test.js
+      - name: Check JavaScript syntax
+        run: |
+          node --check services/evidence-scanner/server.js
+          node --check api/evidence-upload.js
+          node --check api/_lib/evidence-upload-config.js
