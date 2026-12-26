@@ -174,4 +174,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { equalSecret, MAX_BYTES };
+module.exports = { equalSecret, MAX_BYTES, parseSignatureInfo };
