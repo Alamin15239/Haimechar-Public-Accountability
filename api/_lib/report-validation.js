@@ -45,7 +45,7 @@ function validateReportPayload(body) {
   if (incidentDate && !validDate(incidentDate)) {
     return { error: "Invalid incident date." };
   }
-  if (email && !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) {
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: "Invalid email address." };
   }
   if (!anonymous && !name && !email && !phone) {
