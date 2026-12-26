@@ -27,7 +27,7 @@ async function gatewayRequest(path, options) {
 }
 
 async function scanEvidence(bytes) {
-  const base = process.env.EVIDENCE_SCANNER_URL.replace(/\\/+$/, "");
+  const base = process.env.EVIDENCE_SCANNER_URL.replace(/\/+$/, "");
   const response = await fetch(base + "/scan", {
     method: "POST",
     headers: {
