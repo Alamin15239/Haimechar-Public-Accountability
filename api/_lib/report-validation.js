@@ -1,4 +1,5 @@
 const categories = new Set(["corruption", "public_services", "land", "procurement", "education", "health", "roads", "environment", "other"]);
+const optionalTextFields = ["location", "incidentDate", "name", "email", "phone", "website"];
 const cleanText = (value) => typeof value === "string" ? value.trim() : "";
 
 function validDate(value) {
@@ -10,6 +11,11 @@ function validDate(value) {
 function validateReportPayload(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { error: "Invalid submission format" };
+  }
+  for (const field of optionalTextFields) {
+    if (body[field] !== undefined && body[field] !== null && typeof body[field] !== "string") {
+      return { error: "Invalid field format." };
+    }
   }
   if (cleanText(body.website)) return { error: "Invalid submission" };
 
