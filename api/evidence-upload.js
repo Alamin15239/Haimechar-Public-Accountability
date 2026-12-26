@@ -10,7 +10,7 @@ function gatewayConfig() {
   return process.env.EVIDENCE_UPLOAD_ENABLED === "true"
     && Boolean(process.env.DATABASE_URL
     && process.env.R2_UPLOAD_GATEWAY_URL
-    && process.env.R2_UPLOAD_GATEWAY_SECRET));
+    && process.env.R2_UPLOAD_GATEWAY_SECRET);
 }
 
 function bearerToken(req) {
@@ -47,24 +47,6 @@ module.exports = async function handler(req, res) {
   const token = bearerToken(req);
   if (!token) return res.status(401).json({ error: "Upload permission required" });
 
-  const contentType = req.headers["content-type"];
-  if (typeof contentType !== "string") {
-    return res.status(415).json({ error: "Unsupported evidence type" });
-  }
-  const declaredLength = Number(req.headers["content-length"] || 0);
-  if (declaredLength > MAX_EVIDENCE_BYTES) {
-    return res.status(413).json({ error: "Evidence exceeds the 10 MiB limit" });
-  }
-
-  let inspected;
-  try {
-    const bytes = await readLimitedBody(req, MAX_EVIDENCE_BYTES);
-    inspected = inspectEvidence(bytes, contentType, req.headers["x-evidence-filename"]);
-  } catch (error) {
-    const status = error instanceof RangeError ? 413 : 415;
-    return res.status(status).json({ error: status === 413 ? "Evidence size is invalid" : "Evidence content is not an allowed file type" });
-  }
-
   let sql;
   let reservation;
   try {
@@ -74,6 +56,27 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     console.error("Evidence capability check failed:", error?.message || "unknown error");
     return res.status(503).json({ error: "Evidence upload is temporarily unavailable" });
+  }
+
+  const contentType = req.headers["content-type"];
+  if (typeof contentType !== "string") {
+    await releaseUploadSlot(sql, reservation.id).catch(() => false);
+    return res.status(415).json({ error: "Unsupported evidence type" });
+  }
+  const declaredLength = Number(req.headers["content-length"] || 0);
+  if (declaredLength > MAX_EVIDENCE_BYTES) {
+    await releaseUploadSlot(sql, reservation.id).catch(() => false);
+    return res.status(413).json({ error: "Evidence exceeds the 10 MiB limit" });
+  }
+
+  let inspected;
+  try {
+    const bytes = await readLimitedBody(req, MAX_EVIDENCE_BYTES);
+    inspected = inspectEvidence(bytes, contentType, req.headers["x-evidence-filename"]);
+  } catch (error) {
+    await releaseUploadSlot(sql, reservation.id).catch(() => false);
+    const status = error instanceof RangeError ? 413 : 415;
+    return res.status(status).json({ error: status === 413 ? "Evidence size is invalid" : "Evidence content is not an allowed file type" });
   }
 
   let uploadedObjectKey = null;
