@@ -19,3 +19,8 @@ test("secret comparison handles UTF-8 byte lengths", () => {
   assert.equal(equalSecret("🔐scanner", "🔐scanner"), true);
   assert.equal(equalSecret("🔐scanner", "🔒scanner"), false);
 });
+
+test("secret comparison rejects non-string inputs", () => {
+  assert.equal(equalSecret(null, "secret-value"), false);
+  assert.equal(equalSecret("secret-value", 42), false);
+});
