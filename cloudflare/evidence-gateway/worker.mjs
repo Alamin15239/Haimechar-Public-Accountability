@@ -94,6 +94,10 @@ export default {
       const id = sourceKey.slice("quarantine/".length);
       const targetKey = "evidence/" + id;
       const source = await env.EVIDENCE_BUCKET.get(sourceKey);
+      if (source && source.customMetadata?.scanStatus !== "pending"
+          && source.customMetadata?.scanStatus !== "clean") {
+        return json({ error: "Only pending evidence can be promoted" }, 409, headers);
+      }
       if (!source) {
         const existing = await env.EVIDENCE_BUCKET.head(targetKey);
         if (existing && existing.customMetadata?.scanStatus === "clean") {
