@@ -7,9 +7,10 @@ const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
 const GATEWAY_TIMEOUT_MS = 15000;
 
 function gatewayConfig() {
-  return Boolean(process.env.DATABASE_URL
+  return process.env.EVIDENCE_UPLOAD_ENABLED === "true"
+    && Boolean(process.env.DATABASE_URL
     && process.env.R2_UPLOAD_GATEWAY_URL
-    && process.env.R2_UPLOAD_GATEWAY_SECRET);
+    && process.env.R2_UPLOAD_GATEWAY_SECRET));
 }
 
 function bearerToken(req) {
@@ -103,12 +104,24 @@ module.exports = async function handler(req, res) {
     uploadedObjectKey = gatewayResult.objectKey;
 
     const inserted = await sql`
-      INSERT INTO public.evidence_files
-        (report_id, storage_key, original_filename, content_type, size_bytes, sha256_hex, scan_status)
-      VALUES
-        (${reservation.report_id}, ${uploadedObjectKey}, ${inspected.originalFilename},
-         ${inspected.contentType}, ${inspected.sizeBytes}, ${inspected.sha256Hex}, 'pending')
-      RETURNING id, uploaded_at, scan_status
+      WITH evidence_inserted AS (
+        INSERT INTO public.evidence_files
+          (report_id, storage_key, original_filename, content_type, size_bytes, sha256_hex, scan_status)
+        VALUES
+          (${reservation.report_id}, ${uploadedObjectKey}, ${inspected.originalFilename},
+           ${inspected.contentType}, ${inspected.sizeBytes}, ${inspected.sha256Hex}, 'pending')
+        RETURNING id, report_id, uploaded_at, scan_status
+      ),
+      event_inserted AS (
+        INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+        SELECT report_id, 'system', 'evidence_uploaded',
+          'Evidence stored in private quarantine; malware scan pending.'
+        FROM evidence_inserted
+        RETURNING report_id
+      )
+      SELECT evidence_inserted.id, evidence_inserted.uploaded_at, evidence_inserted.scan_status
+      FROM evidence_inserted
+      INNER JOIN event_inserted ON event_inserted.report_id = evidence_inserted.report_id
     `;
     if (!inserted || inserted.length !== 1) throw new Error("Evidence metadata was not saved");
     return res.status(201).json({
