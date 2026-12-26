@@ -2,11 +2,13 @@ const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
 const { verifyTurnstile } = require("./_lib/turnstile");
 const { consumeSubmissionSlot } = require("./_lib/rate-limit");
+const { createUploadCapability } = require("./_lib/upload-capability");
+const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
 
 const categories = new Set(["corruption", "public_services", "land", "procurement", "education", "health", "roads", "environment", "other"]);
 const cleanText = (value) => typeof value === "string" ? value.trim() : "";
 const validDate = (value) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 };
@@ -32,7 +34,7 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ error: "Request origin not allowed" });
   }
   if (typeof req.headers["content-type"] !== "string"
-      || !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"])) {
+      || !/^application\\/json(?:\\s*;|$)/i.test(req.headers["content-type"])) {
     return res.status(415).json({ error: "Content-Type must be application/json" });
   }
 
@@ -70,6 +72,11 @@ module.exports = async function handler(req, res) {
     }
 
     const reference = "HCP-" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
+    // Issue a bearer capability only when the separate upload gate and all
+    // server-side gateway credentials are configured. Never persist plaintext.
+    const uploadCredential = isEvidenceUploadEnabled(process.env)
+      ? createUploadCapability()
+      : null;
     const rows = await sql`
       WITH inserted AS (
         INSERT INTO public.reports
@@ -86,18 +93,40 @@ module.exports = async function handler(req, res) {
         INSERT INTO public.report_events (report_id, actor_id, event_type, to_status)
         SELECT id, 'system', 'report_received', 'received' FROM inserted
         RETURNING report_id
+      ),
+      upload_session_inserted AS (
+        INSERT INTO public.report_upload_sessions
+          (report_id, token_hash, expires_at, max_uploads)
+        SELECT id, ${uploadCredential ? uploadCredential.tokenHash : null},
+          now() + interval '15 minutes', 3
+        FROM inserted
+        WHERE ${Boolean(uploadCredential)}
+        RETURNING expires_at, max_uploads
       )
-      SELECT inserted.reference_code, inserted.submitted_at
+      SELECT inserted.reference_code, inserted.submitted_at,
+        upload_session_inserted.expires_at AS upload_expires_at,
+        upload_session_inserted.max_uploads AS upload_max_uploads
       FROM inserted
       INNER JOIN event_inserted ON event_inserted.report_id = inserted.id
+      LEFT JOIN upload_session_inserted ON true
     `;
 
     if (!rows.length) throw new Error("Report and audit event were not committed together");
-    return res.status(201).json({
+    const response = {
       accepted: true,
       referenceCode: rows[0].reference_code,
       receivedAt: rows[0].submitted_at
-    });
+    };
+    // The raw token is returned once, and only if its hash-backed session was
+    // created in the same database statement as the report and audit event.
+    if (uploadCredential && rows[0].upload_expires_at) {
+      response.uploadCapability = {
+        token: uploadCredential.token,
+        expiresAt: rows[0].upload_expires_at,
+        maxUploads: rows[0].upload_max_uploads
+      };
+    }
+    return res.status(201).json(response);
   } catch (error) {
     console.error("Report submission failed:", error?.message || "unknown error");
     return res.status(503).json({ error: "Submission could not be saved. Please try again later." });
