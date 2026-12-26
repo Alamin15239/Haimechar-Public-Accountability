@@ -9,6 +9,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY package.json server.js start.sh ./
 RUN useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin scanner \
+  && usermod -a -G clamav scanner \
   && chmod 0555 /app/start.sh
 ENV NODE_ENV=production
 EXPOSE 3000
