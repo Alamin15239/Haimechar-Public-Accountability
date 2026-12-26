@@ -15,4 +15,6 @@ This Worker fronts the private R2 bucket `haimechar-private-evidence`.
 - `POST /download`: authenticated streaming read of `evidence/<uuid>` only when R2 metadata says `scanStatus=clean`.
 - `DELETE /delete`: authenticated, idempotent deletion of a quarantine object only.
 
-The Worker behavior is covered by `node --test cloudflare/evidence-gateway/worker.test.mjs` in the evidence CI workflow.\n\nThe R2 public `r2.dev` domain must remain disabled. Public users must never receive R2 keys or direct object URLs. The admin API checks the database scan status and administrator session before proxying a download.
+The Worker behavior is covered by `node --test cloudflare/evidence-gateway/worker.test.mjs` in the evidence CI workflow.
+
+The R2 public `r2.dev` domain must remain disabled. Public users must never receive R2 keys or direct object URLs. The admin API checks the database scan status and administrator session before proxying a download.
