@@ -8,7 +8,7 @@ const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
 const categories = new Set(["corruption", "public_services", "land", "procurement", "education", "health", "roads", "environment", "other"]);
 const cleanText = (value) => typeof value === "string" ? value.trim() : "";
 const validDate = (value) => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 };
@@ -34,7 +34,7 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ error: "Request origin not allowed" });
   }
   if (typeof req.headers["content-type"] !== "string"
-      || !/^application\\/json(?:\\s*;|$)/i.test(req.headers["content-type"])) {
+      || !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"])) {
     return res.status(415).json({ error: "Content-Type must be application/json" });
   }
 
