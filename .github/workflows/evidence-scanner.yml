@@ -76,7 +76,8 @@ jobs:
           printf '%s\n' "$clean_result"
           printf '%s' "$clean_result" | grep -q '"status":"clean"'
 
-          printf '%s' 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > /tmp/eicar-test.bin
+          printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > /tmp/eicar-test.bin
+          test "$(wc -c < /tmp/eicar-test.bin)" -eq 68
           infected_result="$(curl --connect-timeout 2 --max-time 45 --silent --show-error --fail -X POST http://127.0.0.1:8080/scan -H "Authorization: Bearer $SCANNER_TEST_SECRET" -H "Content-Type: application/octet-stream" --data-binary @/tmp/eicar-test.bin)"
           printf '%s\n' "$infected_result"
           printf '%s' "$infected_result" | grep -q '"status":"infected"'
