@@ -40,7 +40,7 @@ jobs:
           node --check api/_lib/evidence-upload-config.js
       - name: Build Vercel container image
         working-directory: services/evidence-scanner
-        run: docker build -f Dockerfile.vercel -t haimechar-evidence-scanner:ci .
+        run: docker build -f Dockerfile -t haimechar-evidence-scanner:ci .
       - name: Verify clean and infected scan outcomes
         run: |
           docker run -d --name haimechar-scanner-ci -p 127.0.0.1:8080:80 -e SCANNER_SHARED_SECRET="$SCANNER_TEST_SECRET" haimechar-evidence-scanner:ci
