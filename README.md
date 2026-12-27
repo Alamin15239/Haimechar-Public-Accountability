@@ -19,6 +19,7 @@ Schema migrations:
 - `db/migrations/002_intake_rate_limits.sql`: privacy-preserving rate-limit state.
 - `db/migrations/003_report_upload_sessions.sql`: hashed, short-lived, report-bound upload capabilities.
 - `db/migrations/004_runtime_least_privilege.sql`: converges existing and fresh databases on least-privilege runtime/admin grants and command-specific row-level security policies; also creates the admin sign-in throttle table.
+- `db/migrations/005_evidence_rescan_claims.sql`: adds expiring administrator rescan claims and the minimum admin update permission needed to prevent concurrent rescans.
 
 Tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
@@ -29,7 +30,7 @@ Tables and views:
 - `report_intake_rate_limits`: HMAC-SHA256 address digests, an hourly request counter and last-seen time. Raw visitor IP addresses are not stored; expired entries are pruned after 48 hours.
 - `public_verified_reports`: restricted view for reports explicitly consented to, verified and approved for publication.
 
-The Vercel projects use sensitive server-side database environment variables. The public API connection uses the least-privilege `haimechar_runtime` role (reports/events SELECT+INSERT; upload sessions SELECT+INSERT+UPDATE; evidence operations required for upload and retention; public view SELECT only). The private admin API uses `haimechar_admin` for report review, audit events, evidence metadata deletion, and login throttling. Never expose database credentials to browser JavaScript or commit credentials.
+The Vercel projects use sensitive server-side database environment variables. The public API connection uses the least-privilege `haimechar_runtime` role (reports/events SELECT+INSERT; upload sessions SELECT+INSERT+UPDATE; evidence operations required for upload and retention; public view SELECT only). The private admin API uses `haimechar_admin` for report review, audit events, evidence metadata deletion and controlled pending-evidence rescan updates, and login throttling. Never expose database credentials to browser JavaScript or commit credentials.
 
 `GET /api/health` checks database connectivity and returns only a generic connection status. It does not return credentials, table contents or personal information.
 
@@ -53,6 +54,8 @@ The capability-protected server-side upload proxy is implemented behind the expl
 The managed Bouncer v2 malware-scanning adapter is implemented. It accepts a file only when Bouncer returns an explicit `clean` verdict and the returned file size and SHA-256 match the uploaded bytes. Suspicious and malicious verdicts are rejected; timeouts, quota exhaustion and provider errors fail closed. Bouncer receives a copy of each evidence file for scanning; its published materials state uploaded file content is deleted within 24 hours while scan metadata may be retained. The public privacy notice at `/privacy.html` discloses this third-party processing.
 
 The Cloudflare gateway Worker supports authenticated quarantine promotion to `evidence/<uuid>` and streams downloads only for objects marked clean. The admin API download route checks the administrator session and database scan status, records an audit event, and the admin UI exposes downloads only for clean evidence.
+
+Pending evidence can be retried from the private admin case view. The admin-only rescan endpoint takes a five-minute database claim lease, reads the private quarantine object through the authenticated Worker, verifies content signature, byte count and SHA-256 against the database, and requires a Bouncer v2 verdict with matching size/hash. Only an explicit clean verdict permits promotion and an audited metadata transition. Suspicious or malicious results are rejected and their quarantine/clean objects are deleted. Provider, network, metadata or integrity failures release the claim and leave the file unavailable; a later attempt can recover an object that was promoted before a failed database commit. The gateway read route accepts only authenticated quarantine keys and clean-promotion recovery; it never exposes a public URL.
 
 ## Evidence retention
 

@@ -68,8 +68,9 @@ export default {
     const isUpload = request.method === "POST" && url.pathname === "/upload";
     const isPromote = request.method === "POST" && url.pathname === "/promote";
     const isDownload = request.method === "POST" && url.pathname === "/download";
+    const isReadQuarantine = request.method === "POST" && url.pathname === "/read-quarantine";
     const isDelete = request.method === "DELETE" && url.pathname === "/delete";
-    if (!isUpload && !isPromote && !isDownload && !isDelete) {
+    if (!isUpload && !isPromote && !isDownload && !isReadQuarantine && !isDelete) {
       return json({ error: "Not found" }, 404, headers);
     }
 
@@ -95,6 +96,34 @@ export default {
       }
       await env.EVIDENCE_BUCKET.delete(key);
       return json({ ok: true }, 200, headers);
+    }
+
+    if (isReadQuarantine) {
+      const key = await readObjectKey(request);
+      if (!isQuarantineKey(key)) return json({ error: "Invalid quarantine object key" }, 400, headers);
+      const id = key.slice("quarantine/".length);
+      let object = await env.EVIDENCE_BUCKET.get(key);
+      if (object && object.customMetadata?.scanStatus !== "pending") {
+        return json({ error: "Only pending quarantine evidence can be rescanned" }, 409, headers);
+      }
+      // A previous clean promotion may have succeeded while its DB commit failed.
+      // Permit an authenticated retry to read that clean object and reconcile metadata.
+      if (!object) {
+        object = await env.EVIDENCE_BUCKET.get("evidence/" + id);
+        if (!object || object.customMetadata?.scanStatus !== "clean") {
+          return json({ error: "Quarantined evidence not found" }, 404, headers);
+        }
+      }
+      const contentType = object.httpMetadata?.contentType || "application/octet-stream";
+      if (!ALLOWED_TYPES.has(contentType) || object.size < 1 || object.size > MAX_BYTES) {
+        return json({ error: "Evidence metadata is invalid" }, 415, headers);
+      }
+      headers["Content-Type"] = contentType;
+      headers["Content-Length"] = String(object.size);
+      headers["X-Evidence-Size"] = String(object.size);
+      headers["X-Evidence-Content-Type"] = contentType;
+      headers["Cache-Control"] = "private, no-store, max-age=0";
+      return new Response(object.body, { status: 200, headers });
     }
 
     if (isPromote) {
