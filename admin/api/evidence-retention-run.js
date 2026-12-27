@@ -3,7 +3,7 @@ const { requireAdmin, config, originAllowed } = require("./_lib/auth");
 const {
   BATCH_SIZE,
   deleteExpiredEvidence
-} = require("../../api/_lib/evidence-retention");
+} = require("./_lib/evidence-retention");
 
 const MAX_BATCHES_PER_RUN = 10;
 
