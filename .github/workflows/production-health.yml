@@ -1,0 +1,39 @@
+name: Production health checks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/production-health.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  public-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public homepage
+        run: |
+          curl --fail --silent --show-error --max-time 20 https://haimechar-public-accountability.vercel.app/ -o /tmp/home.html
+          grep -qi "Haimchar" /tmp/home.html
+      - name: Check bilingual privacy notice
+        run: |
+          curl --fail --silent --show-error --max-time 20 https://haimechar-public-accountability.vercel.app/privacy.html -o /tmp/privacy.html
+          grep -qi "90 days" /tmp/privacy.html
+          grep -qi "৯০" /tmp/privacy.html
+      - name: Check private evidence gateway health endpoint
+        run: |
+          curl --fail --silent --show-error --max-time 20 https://haimechar-evidence-gateway.alamin-kha-saadfreeh.workers.dev/health -o /tmp/gateway.json
+          node -e '
+          const fs = require("node:fs");
+          const data = JSON.parse(fs.readFileSync("/tmp/gateway.json", "utf8"));
+          if (data.ok !== true || data.service !== "haimechar-evidence-gateway" || data.storage !== "private-r2") {
+            throw new Error("Gateway health response did not match the expected service identity");
+          }
+          console.log("Gateway health endpoint is responding.");
+          '
