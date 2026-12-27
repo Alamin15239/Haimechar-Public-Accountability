@@ -142,3 +142,46 @@ test("promotion refuses rejected or otherwise non-pending objects", async () => 
   assert.equal(response.status, 409);
   assert.equal(bucket.items.has("evidence/" + ID), false);
 });
+
+test("rescan reads only pending quarantine objects behind the gateway secret", async () => {
+  const bucket = new MemoryBucket();
+  const key = "quarantine/" + ID;
+  const bytes = encoder.encode("%PDF-private-rescan");
+  await bucket.put(key, bytes, {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "pending" }
+  });
+  const response = await worker.fetch(request("/read-quarantine", "POST", { objectKey: key }), env(bucket));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Evidence-Size"), String(bytes.length));
+  assert.equal(response.headers.get("X-Evidence-Content-Type"), "application/pdf");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+});
+
+test("rescan refuses rejected quarantine objects and invalid namespaces", async () => {
+  const bucket = new MemoryBucket();
+  const key = "quarantine/" + ID;
+  await bucket.put(key, encoder.encode("rejected"), {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "rejected" }
+  });
+  const rejected = await worker.fetch(request("/read-quarantine", "POST", { objectKey: key }), env(bucket));
+  const invalid = await worker.fetch(request("/read-quarantine", "POST", { objectKey: "evidence/" + ID }), env(bucket));
+  assert.equal(rejected.status, 409);
+  assert.equal(invalid.status, 400);
+});
+
+test("rescan can recover a clean object after promotion succeeded but DB reconciliation failed", async () => {
+  const bucket = new MemoryBucket();
+  const key = "evidence/" + ID;
+  const bytes = encoder.encode("%PDF-recover-clean");
+  await bucket.put(key, bytes, {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "clean" }
+  });
+  const response = await worker.fetch(request("/read-quarantine", "POST", {
+    objectKey: "quarantine/" + ID
+  }), env(bucket));
+  assert.equal(response.status, 200);
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+});
