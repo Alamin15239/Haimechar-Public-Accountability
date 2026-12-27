@@ -13,7 +13,7 @@ ALTER TABLE public.admin_login_attempts ENABLE ROW LEVEL SECURITY;
 -- This migration intentionally converges older installations and fresh installs
 -- on the same table grants and RLS policies.
 
--- Runtime report intake: create and read only; review mutations belong to admin.
+-- Runtime report intake permits create and read operations only. Review mutations belong to admin.
 DROP POLICY IF EXISTS runtime_reports_all ON public.reports;
 DROP POLICY IF EXISTS runtime_reports_select ON public.reports;
 DROP POLICY IF EXISTS runtime_reports_insert ON public.reports;
