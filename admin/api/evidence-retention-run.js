@@ -42,7 +42,8 @@ module.exports = async function handler(req, res) {
       const result = await deleteExpiredEvidence({
         sql,
         gatewayUrl,
-        gatewaySecret
+        gatewaySecret,
+        actorId: actor.email
       });
       total.examined += result.examined;
       total.deleted += result.deleted;
