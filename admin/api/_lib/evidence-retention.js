@@ -14,11 +14,14 @@ function isRetentionExpired(uploadedAt, now = Date.now()) {
     && uploaded <= now - RETENTION_DAYS * 24 * 60 * 60 * 1000;
 }
 
-async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl = fetch }) {
+async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, actorId = "system", fetchImpl = fetch }) {
   if (typeof sql !== "function") throw new TypeError("Database client is required");
   if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
       || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
     throw new Error("Private evidence gateway is not configured");
+  }
+  if (typeof actorId !== "string" || !actorId.trim() || actorId.length > 254) {
+    throw new TypeError("Valid audit actor is required");
   }
 
   const candidates = await sql`
@@ -72,7 +75,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         ),
         audit_event AS (
           INSERT INTO public.report_events (report_id, actor_id, event_type, note)
-          SELECT report_id, 'system', 'evidence_retention_deleted',
+          SELECT report_id, ${actorId}, 'evidence_retention_deleted',
             'Evidence object and metadata deleted under the 90-day retention schedule.'
           FROM deleted_evidence
           RETURNING report_id
