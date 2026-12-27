@@ -54,7 +54,7 @@ The Cloudflare gateway Worker supports authenticated quarantine promotion to `ev
 
 ## Current verification and outstanding gates
 
-The latest recorded production commit is `c263bf114bf5c61439051630662f7aef44abe1ea`. Both public and admin Vercel production deployments for that commit were reported READY. GitHub Actions security checks passed, including Bouncer API-key and usage verification; application validation also passed. These checks do not constitute a live end-to-end evidence-flow test.
+The latest recorded production commit at this documentation revision is `3f477d413e8ca835ff2f7c1181fc30a590179a72`. Both public and admin Vercel production deployments for that commit were reported READY. GitHub Actions security checks passed, including Bouncer API-key and usage verification; application validation also passed. These checks do not constitute a live end-to-end evidence-flow test.
 
 The public Vercel project has a production `BOUNCER_API_KEY`; the key is stored as a sensitive environment variable and must never be printed or committed. The production `EVIDENCE_UPLOAD_ENABLED` flag remains `false`.
 
