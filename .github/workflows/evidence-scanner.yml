@@ -4,7 +4,7 @@ name: Evidence security checks
 on:
   workflow_dispatch:
   pull_request:
-    paths: &evidence_paths
+    paths:
       - "api/evidence-upload.js"
       - "api/evidence-retention.js"
       - "api/_lib/evidence-upload-config.js"
@@ -20,7 +20,20 @@ on:
       - ".github/workflows/evidence-scanner.yml"
   push:
     branches: [main]
-    paths: *evidence_paths
+    paths:
+      - "api/evidence-upload.js"
+      - "api/evidence-retention.js"
+      - "api/_lib/evidence-upload-config.js"
+      - "api/_lib/evidence-upload-config.test.js"
+      - "api/_lib/evidence-retention.js"
+      - "api/_lib/evidence-retention.test.js"
+      - "api/_lib/bouncer-scanner.js"
+      - "api/_lib/bouncer-scanner.test.js"
+      - "cloudflare/evidence-gateway/**"
+      - "admin/api/evidence-download.js"
+      - "admin/api/evidence-delete.js"
+      - "admin/admin.js"
+      - ".github/workflows/evidence-scanner.yml"
 
 permissions:
   contents: read
