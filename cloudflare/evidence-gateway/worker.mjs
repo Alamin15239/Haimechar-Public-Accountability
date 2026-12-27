@@ -83,7 +83,16 @@ export default {
 
     if (isDelete) {
       const key = await readObjectKey(request);
-      if (!isQuarantineKey(key)) return json({ error: "Invalid object key" }, 400, headers);
+      if (!isQuarantineKey(key) && !isEvidenceKey(key)) {
+        return json({ error: "Invalid object key" }, 400, headers);
+      }
+      const existing = await env.EVIDENCE_BUCKET.head(key);
+      // Missing objects are treated as already deleted so a failed DB commit
+      // can be retried safely without leaving metadata behind.
+      if (!existing) return json({ ok: true, alreadyDeleted: true }, 200, headers);
+      if (isEvidenceKey(key) && existing.customMetadata?.scanStatus !== "clean") {
+        return json({ error: "Only clean evidence can be deleted from the evidence namespace" }, 409, headers);
+      }
       await env.EVIDENCE_BUCKET.delete(key);
       return json({ ok: true }, 200, headers);
     }

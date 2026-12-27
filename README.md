@@ -17,7 +17,7 @@ The portal uses Neon PostgreSQL 17 in the Singapore region. The database is isol
 Schema migrations:
 - `db/migrations/001_initial_schema.sql`: private reports, evidence metadata, audit events and the consent/verification-gated public view.
 - `db/migrations/002_intake_rate_limits.sql`: privacy-preserving rate-limit state.
-- `db/migrations/003_report_upload_sessions.sql`: short-lived report-bound upload capabilities.
+- `db/migrations/003_report_upload_sessions.sql`: hashed, short-lived, report-bound upload capabilities.
 
 Tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
@@ -52,6 +52,14 @@ The managed Bouncer v2 malware-scanning adapter is implemented. It accepts a fil
 
 The Cloudflare gateway Worker supports authenticated quarantine promotion to `evidence/<uuid>` and streams downloads only for objects marked clean. The admin API download route checks the administrator session and database scan status, records an audit event, and the admin UI exposes downloads only for clean evidence.
 
+## Evidence retention
+
+Evidence objects and their database metadata are scheduled for deletion 90 days after `uploaded_at`. A daily Vercel Cron job calls `GET /api/evidence-retention`; the endpoint requires the Vercel `CRON_SECRET`, deletes the private R2 object first, then deletes its metadata and writes an audit event in one database statement. Failed storage or database operations are retried on a later daily run; batches are limited to 25 objects. The gateway permits deletion of quarantine objects and only clean objects in the evidence namespace. Rejected and pending files are included in the 90-day schedule.
+
+Before deploying the scheduled job, add a random `CRON_SECRET` of at least 32 characters to the public Vercel project's Production environment and redeploy. Vercel sends this value as a Bearer token to the cron endpoint. Never expose or commit it.
+
+Early evidence deletion is also supported through a separate authenticated administrator workflow when a report is withdrawn or a deletion request is approved. The retention period applies to evidence files; report records and audit events may be retained separately.
+
 ## Current verification and outstanding gates
 
 The latest recorded production commit at this documentation revision is `3f477d413e8ca835ff2f7c1181fc30a590179a72`. Both public and admin Vercel production deployments for that commit were reported READY. GitHub Actions security checks passed, including Bouncer API-key and usage verification; application validation also passed. These checks do not constitute a live end-to-end evidence-flow test.
@@ -59,8 +67,7 @@ The latest recorded production commit at this documentation revision is `3f477d4
 The public Vercel project has a production `BOUNCER_API_KEY`; the key is stored as a sensitive environment variable and must never be printed or committed. The production `EVIDENCE_UPLOAD_ENABLED` flag remains `false`.
 
 Outstanding before enabling intake or uploads:
-- Approve and publish a specific evidence-retention period.
-- Implement and test auditable deletion for clean, rejected, pending, abandoned and orphaned evidence objects, including database records and audit events.
+- Deploy and verify the 90-day retention cron, including its `CRON_SECRET` environment variable.
 - Complete a safe end-to-end test from upload through Bouncer, private quarantine, clean promotion and authenticated admin download.
 - Independently verify the deployed gateway health and production integration.
 - Review and remove obsolete ClamAV environment variables and the old scanner project only after confirming they are unused and supported deletion controls are available.
