@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Bilingual civic accountability portal for Haimchar, Chandpur",
-  "engines": { "node": ">=20" },
+  "engines": { "node": "22.x" },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2"
   }
