@@ -1,4 +1,5 @@
 name: Evidence security checks
+# Re-run security verification after credential rotation.
 
 on:
   workflow_dispatch:
