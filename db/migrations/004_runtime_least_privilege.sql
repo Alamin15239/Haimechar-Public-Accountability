@@ -1,3 +1,13 @@
+-- Ensure the admin sign-in throttle table exists on fresh installs too.
+CREATE TABLE IF NOT EXISTS public.admin_login_attempts (
+  id bigserial PRIMARY KEY,
+  email_fingerprint text NOT NULL,
+  attempted_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS admin_login_attempts_fingerprint_time_idx
+  ON public.admin_login_attempts(email_fingerprint, attempted_at DESC);
+ALTER TABLE public.admin_login_attempts ENABLE ROW LEVEL SECURITY;
+
 -- Forward-only least-privilege correction for runtime and admin roles.
 -- Apply as the database owner after migrations 001-003.
 -- This migration intentionally converges older installations and fresh installs
@@ -52,6 +62,7 @@ GRANT SELECT, INSERT ON TABLE public.report_events TO haimechar_admin;
 GRANT SELECT, DELETE ON TABLE public.evidence_files TO haimechar_admin;
 GRANT SELECT ON TABLE public.public_verified_reports TO haimechar_admin;
 GRANT SELECT, INSERT, DELETE ON TABLE public.admin_login_attempts TO haimechar_admin;
+GRANT USAGE, SELECT ON SEQUENCE public.admin_login_attempts_id_seq TO haimechar_admin;
 GRANT USAGE, SELECT ON SEQUENCE public.report_events_id_seq TO haimechar_admin;
 
 ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
