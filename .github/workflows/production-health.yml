@@ -1,4 +1,5 @@
 name: Production health checks
+# Run on code changes and periodically to verify public endpoints.
 
 on:
   workflow_dispatch:
