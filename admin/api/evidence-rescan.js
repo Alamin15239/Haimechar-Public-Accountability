@@ -3,8 +3,8 @@
 const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
-const { scanWithBouncer } = require("../../api/_lib/bouncer-scanner");
-const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("../../api/_lib/evidence-validation");
+const { scanWithBouncer } = require("./_lib/bouncer-scanner");
+const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STORAGE_KEY = /^quarantine\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
