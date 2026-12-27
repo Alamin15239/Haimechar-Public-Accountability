@@ -18,16 +18,18 @@ Schema migrations:
 - `db/migrations/001_initial_schema.sql`: private reports, evidence metadata, audit events and the consent/verification-gated public view.
 - `db/migrations/002_intake_rate_limits.sql`: privacy-preserving rate-limit state.
 - `db/migrations/003_report_upload_sessions.sql`: hashed, short-lived, report-bound upload capabilities.
+- `db/migrations/004_runtime_least_privilege.sql`: converges existing and fresh databases on least-privilege runtime/admin grants and command-specific row-level security policies; also creates the admin sign-in throttle table.
 
 Tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
 - `evidence_files`: private object-storage references and file scan metadata. Evidence upload remains disabled in production.
-- `report_upload_sessions`: hashed, short-lived, report-bound upload capabilities; only the runtime role can access this table.
+- `report_upload_sessions`: hashed, short-lived, report-bound upload capabilities; only the runtime role can access this table, with SELECT/INSERT/UPDATE and no DELETE.
+- `admin_login_attempts`: HMAC-fingerprinted administrator sign-in throttling state; accessible only to the admin role.
 - `report_events`: internal review/audit history.
 - `report_intake_rate_limits`: HMAC-SHA256 address digests, an hourly request counter and last-seen time. Raw visitor IP addresses are not stored; expired entries are pruned after 48 hours.
 - `public_verified_reports`: restricted view for reports explicitly consented to, verified and approved for publication.
 
-The Vercel projects use sensitive server-side database environment variables. The public API connection uses the least-privilege `haimechar_runtime` role; never expose database credentials to browser JavaScript or commit credentials.
+The Vercel projects use sensitive server-side database environment variables. The public API connection uses the least-privilege `haimechar_runtime` role (reports/events SELECT+INSERT; upload sessions SELECT+INSERT+UPDATE; evidence operations required for upload and retention; public view SELECT only). The private admin API uses `haimechar_admin` for report review, audit events, evidence metadata deletion, and login throttling. Never expose database credentials to browser JavaScript or commit credentials.
 
 `GET /api/health` checks database connectivity and returns only a generic connection status. It does not return credentials, table contents or personal information.
 
