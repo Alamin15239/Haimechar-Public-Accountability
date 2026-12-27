@@ -54,7 +54,7 @@ The Cloudflare gateway Worker supports authenticated quarantine promotion to `ev
 
 ## Evidence retention
 
-Evidence objects and their database metadata are scheduled for deletion 90 days after `uploaded_at`. A daily Vercel Cron job calls `GET /api/evidence-retention`; the endpoint requires the Vercel `CRON_SECRET`, deletes the private R2 object first, then deletes its metadata and writes an audit event in one database statement. Failed storage or database operations are retried on a later daily run; batches are limited to 25 objects. The gateway permits deletion of quarantine objects and only clean objects in the evidence namespace. Rejected and pending files are included in the 90-day schedule.
+Evidence objects and their database metadata are scheduled for deletion 90 days after `uploaded_at`. A daily Vercel Cron job calls `GET /api/evidence-retention`; the endpoint requires the Vercel `CRON_SECRET`, deletes the private R2 object first, then deletes its metadata and writes an audit event in one database statement. Failed storage or database operations are retried on a later daily run; batches are limited to 25 objects. Cloudflare R2 lifecycle rules independently expire objects under both `quarantine/` and `evidence/` after 90 days, covering orphaned objects without a database row. The gateway permits deletion of quarantine objects and only clean objects in the evidence namespace. Rejected and pending files are included in the 90-day schedule.
 
 Before deploying the scheduled job, add a random `CRON_SECRET` of at least 32 characters to the public Vercel project's Production environment and redeploy. Vercel sends this value as a Bearer token to the cron endpoint. Never expose or commit it.
 
@@ -67,7 +67,7 @@ The latest recorded production commit at this documentation revision is `3f477d4
 The public Vercel project has a production `BOUNCER_API_KEY`; the key is stored as a sensitive environment variable and must never be printed or committed. The production `EVIDENCE_UPLOAD_ENABLED` flag remains `false`.
 
 Outstanding before enabling intake or uploads:
-- Deploy and verify the 90-day retention cron, including its `CRON_SECRET` environment variable.
+- Observe the first scheduled retention run and verify its deletion/audit behavior against eligible records; the cron deployment and production secret are configured.
 - Complete a safe end-to-end test from upload through Bouncer, private quarantine, clean promotion and authenticated admin download.
 - Independently verify the deployed gateway health and production integration.
 - Review and remove obsolete ClamAV environment variables and the old scanner project only after confirming they are unused and supported deletion controls are available.
