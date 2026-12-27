@@ -15,7 +15,7 @@
   "crons": [
     {
       "path": "/api/evidence-retention",
-      "schedule": "30 2 * * *"
+      "schedule": "0 9 * * *"
     }
   ]
 }
