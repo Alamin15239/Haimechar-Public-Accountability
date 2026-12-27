@@ -4,33 +4,23 @@ name: Evidence security checks
 on:
   workflow_dispatch:
   pull_request:
-    paths:
+    paths: &evidence_paths
       - "api/evidence-upload.js"
+      - "api/evidence-retention.js"
       - "api/_lib/evidence-upload-config.js"
       - "api/_lib/evidence-upload-config.test.js"
+      - "api/_lib/evidence-retention.js"
+      - "api/_lib/evidence-retention.test.js"
       - "api/_lib/bouncer-scanner.js"
       - "api/_lib/bouncer-scanner.test.js"
       - "cloudflare/evidence-gateway/**"
       - "admin/api/evidence-download.js"
       - "admin/api/evidence-delete.js"
       - "admin/admin.js"
-      - "api/evidence-retention.js"
-      - "api/_lib/evidence-retention.js"
-      - "api/_lib/evidence-retention.test.js"
-      - "admin/admin.js"
       - ".github/workflows/evidence-scanner.yml"
   push:
     branches: [main]
-    paths:
-      - "api/evidence-upload.js"
-      - "api/_lib/evidence-upload-config.js"
-      - "api/_lib/evidence-upload-config.test.js"
-      - "api/_lib/bouncer-scanner.js"
-      - "api/_lib/bouncer-scanner.test.js"
-      - "cloudflare/evidence-gateway/**"
-      - "admin/api/evidence-download.js"
-      - "admin/admin.js"
-      - ".github/workflows/evidence-scanner.yml"
+    paths: *evidence_paths
 
 permissions:
   contents: read
@@ -50,15 +40,19 @@ jobs:
         run: node --test api/_lib/bouncer-scanner.test.js
       - name: Test upload feature gate
         run: node --test api/_lib/evidence-upload-config.test.js
+      - name: Test evidence retention policy
+        run: node --test api/_lib/evidence-retention.test.js
       - name: Test private R2 evidence gateway
         run: node --test cloudflare/evidence-gateway/worker.test.mjs
       - name: Check JavaScript syntax
         run: |
           node --check api/evidence-upload.js
+          node --check api/evidence-retention.js
           node --check api/_lib/evidence-upload-config.js
           node --check api/_lib/bouncer-scanner.js
           node --check cloudflare/evidence-gateway/worker.mjs
           node --check admin/api/evidence-download.js
+          node --check admin/api/evidence-delete.js
           node --check admin/admin.js
       - name: Verify Bouncer API key and free-tier usage
         if: ${{ env.BOUNCER_API_KEY != '' }}
