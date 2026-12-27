@@ -12,6 +12,11 @@ on:
       - "api/_lib/bouncer-scanner.test.js"
       - "cloudflare/evidence-gateway/**"
       - "admin/api/evidence-download.js"
+      - "admin/api/evidence-delete.js"
+      - "admin/admin.js"
+      - "api/evidence-retention.js"
+      - "api/_lib/evidence-retention.js"
+      - "api/_lib/evidence-retention.test.js"
       - "admin/admin.js"
       - ".github/workflows/evidence-scanner.yml"
   push:

@@ -58,7 +58,7 @@ Evidence objects and their database metadata are scheduled for deletion 90 days 
 
 Before deploying the scheduled job, add a random `CRON_SECRET` of at least 32 characters to the public Vercel project's Production environment and redeploy. Vercel sends this value as a Bearer token to the cron endpoint. Never expose or commit it.
 
-Early evidence deletion is also supported through a separate authenticated administrator workflow when a report is withdrawn or a deletion request is approved. The retention period applies to evidence files; report records and audit events may be retained separately.
+Early evidence deletion is available from the authenticated admin case view. The administrator must confirm the action and enter a reason; the gateway deletes the object before the database removes its metadata and records the approving administrator and reason in the report audit trail. Use this when a report is withdrawn or a deletion request is approved. The retention period applies to evidence files; report records and audit events may be retained separately.
 
 ## Current verification and outstanding gates
 
