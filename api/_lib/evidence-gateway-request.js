@@ -5,11 +5,16 @@ function createGatewayRequest({
   fetchImpl = fetch,
   timeoutMs = 15000
 }) {
-  if (typeof gatewayUrl !== "string" || !gatewayUrl.trim()) {
-    throw new TypeError("Evidence gateway URL is required");
-  }
-  const base = gatewayUrl.replace(/\\/+$/, "");
+  const resolveGatewayUrl = typeof gatewayUrl === "function"
+    ? gatewayUrl
+    : () => gatewayUrl;
+
   return function gatewayRequest(path, options = {}) {
+    const configuredUrl = resolveGatewayUrl();
+    if (typeof configuredUrl !== "string" || !configuredUrl.trim()) {
+      throw new TypeError("Evidence gateway URL is required");
+    }
+    const base = configuredUrl.replace(/\\/+$/, "");
     return fetchImpl(base + path, {
       ...options,
       redirect: "error",
