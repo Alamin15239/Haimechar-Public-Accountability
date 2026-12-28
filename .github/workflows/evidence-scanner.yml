@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "api/evidence-upload.js"
+      - "api/evidence-upload.test.js"
       - "api/evidence-retention.js"
       - "api/_lib/evidence-upload-config.js"
       - "api/_lib/evidence-upload-config.test.js"
@@ -35,6 +36,7 @@ on:
     branches: [main]
     paths:
       - "api/evidence-upload.js"
+      - "api/evidence-upload.test.js"
       - "api/evidence-retention.js"
       - "api/_lib/evidence-upload-config.js"
       - "api/_lib/evidence-upload-config.test.js"
@@ -76,6 +78,8 @@ jobs:
         run: node --test api/_lib/evidence-gateway-request.test.js
       - name: Test upload feature gate
         run: node --test api/_lib/evidence-upload-config.test.js
+      - name: Test public evidence upload lifecycle and failure recovery
+        run: node --test api/evidence-upload.test.js
       - name: Test evidence retention policy
         run: node --test api/_lib/evidence-retention.test.js
       - name: Test private R2 evidence gateway
