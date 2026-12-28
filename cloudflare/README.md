@@ -38,7 +38,8 @@ Set these as Worker variables/secrets only after reviewing the target environmen
 - `BOUNCER_API_KEY` — malware scanner key (secret; needed only when evidence uploads are later enabled).
 - `R2_UPLOAD_GATEWAY_URL` — existing private evidence gateway URL (variable).
 - `R2_UPLOAD_GATEWAY_SECRET` — existing gateway bearer secret (secret).
-- `PUBLIC_ORIGIN` — exact public HTTPS origin used for same-origin write checks and Turnstile hostname validation.\n- `CLOUDFLARE_PUBLIC_CANONICAL_URL` — build-time HTTPS origin; when set, the public build rewrites the existing Vercel canonical/sitemap origin. Leave unset for the temporary workers.dev verification build, then set it to the approved public hostname before cutover.
+- `PUBLIC_ORIGIN` — exact public HTTPS origin used for same-origin write checks and Turnstile hostname validation.
+- `CLOUDFLARE_PUBLIC_CANONICAL_URL` — build-time HTTPS origin; when set, the public build rewrites the existing Vercel canonical/sitemap origin. Leave unset for the temporary workers.dev verification build, then set it to the approved public hostname before cutover.
 
 The checked-in config keeps `REPORT_INTAKE_ENABLED=false` and `EVIDENCE_UPLOAD_ENABLED=false`. Do not enable either as part of this migration foundation.
 
