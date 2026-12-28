@@ -7,11 +7,33 @@ function isEvidenceStorageKey(key) {
     && /^(?:quarantine|evidence)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key);
 }
 
+function isEvidenceStorageKeyForId(key, id) {
+  return UUID.test(String(id || ""))
+    && (key === "quarantine/" + id || key === "evidence/" + id);
+}
+
 function isRetentionExpired(uploadedAt, now = Date.now()) {
   const uploaded = uploadedAt instanceof Date ? uploadedAt.getTime() : Date.parse(uploadedAt);
   return Number.isFinite(uploaded)
     && Number.isFinite(now)
     && uploaded <= now - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+}
+
+async function deleteStorageObject(base, objectKey, gatewaySecret, fetchImpl) {
+  const response = await fetchImpl(base + "/delete", {
+    method: "DELETE",
+    headers: {
+      Authorization: "Bearer " + gatewaySecret,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ objectKey }),
+    signal: AbortSignal.timeout(15000),
+    cache: "no-store",
+    redirect: "error"
+  });
+  let payload;
+  try { payload = await response.json(); } catch { payload = null; }
+  return response.ok && payload && payload.ok === true;
 }
 
 async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl = fetch }) {
@@ -37,32 +59,30 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
     if (!item || !UUID.test(String(item.id || ""))
         || !UUID.test(String(item.report_id || ""))
         || !isEvidenceStorageKey(item.storage_key)
+        || !isEvidenceStorageKeyForId(item.storage_key, item.id)
         || !isRetentionExpired(item.uploaded_at)) {
       result.failed += 1;
       continue;
     }
 
     try {
-      const response = await fetchImpl(base + "/delete", {
-        method: "DELETE",
-        headers: {
-          Authorization: "Bearer " + gatewaySecret,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ objectKey: item.storage_key }),
-        signal: AbortSignal.timeout(15000),
-        cache: "no-store",
-        redirect: "error"
-      });
-      let payload;
-      try { payload = await response.json(); } catch { payload = null; }
-      if (!response.ok || !payload || payload.ok !== true) {
+      // Promotion copies quarantine/{id} to evidence/{id}. Delete both
+      // namespaces so a partial promotion cannot leave an untracked R2 object.
+      const keys = ["quarantine/" + item.id, "evidence/" + item.id];
+      let storageConfirmed = true;
+      for (const key of keys) {
+        if (!await deleteStorageObject(base, key, gatewaySecret, fetchImpl)) {
+          storageConfirmed = false;
+          break;
+        }
+      }
+      if (!storageConfirmed) {
         result.failed += 1;
         continue;
       }
 
-      // Object deletion is idempotent. If this SQL statement fails, the next
-      // daily run can safely retry and still create the audit event atomically.
+      // Do not remove metadata or its audit trail until both private objects
+      // have been confirmed deleted. Missing objects are idempotent success.
       const removed = await sql`
         WITH deleted_evidence AS (
           DELETE FROM public.evidence_files
@@ -75,13 +95,14 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         audit_event AS (
           INSERT INTO public.report_events (report_id, actor_id, event_type, note)
           SELECT report_id, 'system', 'evidence_retention_deleted',
-            'Evidence object and metadata deleted under the 90-day retention schedule.'
+            'Evidence objects and metadata deleted under the 90-day retention schedule.'
           FROM deleted_evidence
           RETURNING report_id
         )
         SELECT report_id FROM audit_event
       `;
       if (removed && removed.length === 1) result.deleted += 1;
+      else result.failed += 1;
     } catch {
       result.failed += 1;
     }
@@ -93,6 +114,7 @@ module.exports = {
   RETENTION_DAYS,
   BATCH_SIZE,
   isEvidenceStorageKey,
+  isEvidenceStorageKeyForId,
   isRetentionExpired,
   deleteExpiredEvidence
 };

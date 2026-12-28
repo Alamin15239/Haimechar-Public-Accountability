@@ -65,7 +65,11 @@ async function deleteQuarantineEvidence(objectKey) {
     },
     body: JSON.stringify({ objectKey })
   });
-  if (!response.ok) throw new Error("Quarantine cleanup was not confirmed");
+  let result;
+  try { result = await response.json(); } catch { result = null; }
+  if (!response.ok || !result || result.ok !== true) {
+    throw new Error("Quarantine cleanup was not confirmed");
+  }
 }
 
 module.exports = async function handler(req, res) {
@@ -216,16 +220,10 @@ module.exports = async function handler(req, res) {
         `;
         scanStatus = "rejected";
         try {
-          await gatewayRequest("/delete", {
-            method: "DELETE",
-            headers: {
-              Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ objectKey: uploadedObjectKey })
-          });
+          await deleteQuarantineEvidence(uploadedObjectKey);
         } catch (cleanupError) {
-          console.error("Rejected evidence cleanup failed:", cleanupError?.message || "unknown error");
+          console.error("Rejected evidence cleanup failed; cleanup remains outstanding:",
+            cleanupError?.message || "unknown error");
         }
       }
     } catch (scanError) {
@@ -243,15 +241,8 @@ module.exports = async function handler(req, res) {
     console.error("Evidence upload failed:", error?.message || "unknown error");
     if (uploadedObjectKey) {
       try {
-        const cleanup = await gatewayRequest("/delete", {
-          method: "DELETE",
-          headers: {
-            Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ objectKey: uploadedObjectKey })
-        });
-        if (cleanup.ok) await releaseUploadSlot(sql, reservation.id).catch(() => false);
+        await deleteQuarantineEvidence(uploadedObjectKey);
+        await releaseUploadSlot(sql, reservation.id).catch(() => false);
       } catch (cleanupError) {
         console.error("Evidence quarantine cleanup failed:", cleanupError?.message || "unknown error");
       }
