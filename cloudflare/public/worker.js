@@ -5,7 +5,6 @@ const handlers = Object.freeze({
   "/api/config": require("../../api/config"),
   "/api/public-reports": require("../../api/public-reports"),
   "/api/reports": require("../../api/reports"),
-  "/api/evidence-upload": require("../../api/evidence-upload")
 });
 
 const SECURITY_HEADERS = Object.freeze({
@@ -85,6 +84,7 @@ module.exports = {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
+      if (url.pathname === "/api/evidence-upload") return json(503, { error: "Evidence uploads remain disabled on the Cloudflare migration build." });
       const handler = handlers[url.pathname];
       if (!handler) return json(404, { error: "Not found" });
       const response = await invoke(handler, request, url);
