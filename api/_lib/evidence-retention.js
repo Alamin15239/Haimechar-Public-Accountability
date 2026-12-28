@@ -1,5 +1,12 @@
 const RETENTION_DAYS = 90;
 const BATCH_SIZE = 25;
+
+const CONCURRENCY = 5;
+async function processWithConcurrency(items, worker) {
+  for (let index = 0; index < items.length; index += CONCURRENCY) {
+    await Promise.all(items.slice(index, index + CONCURRENCY).map(worker));
+  }
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isEvidenceStorageKey(key) {
@@ -7,11 +14,33 @@ function isEvidenceStorageKey(key) {
     && /^(?:quarantine|evidence)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key);
 }
 
+function isEvidenceStorageKeyForId(key, id) {
+  return UUID.test(String(id || ""))
+    && (key === "quarantine/" + id || key === "evidence/" + id);
+}
+
 function isRetentionExpired(uploadedAt, now = Date.now()) {
   const uploaded = uploadedAt instanceof Date ? uploadedAt.getTime() : Date.parse(uploadedAt);
   return Number.isFinite(uploaded)
     && Number.isFinite(now)
     && uploaded <= now - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+}
+
+async function deleteStorageObject(base, objectKey, gatewaySecret, fetchImpl) {
+  const response = await fetchImpl(base + "/delete", {
+    method: "DELETE",
+    headers: {
+      Authorization: "Bearer " + gatewaySecret,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ objectKey }),
+    signal: AbortSignal.timeout(10000),
+    cache: "no-store",
+    redirect: "error"
+  });
+  let payload;
+  try { payload = await response.json(); } catch { payload = null; }
+  return response.ok && payload && payload.ok === true;
 }
 
 async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl = fetch }) {
@@ -22,47 +51,92 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
   }
 
   const candidates = await sql`
+    WITH eligible AS (
+      SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.uploaded_at,
+        attempts.last_attempt_at
+      FROM public.evidence_files AS evidence
+      LEFT JOIN LATERAL (
+        SELECT max(event.created_at) AS last_attempt_at
+        FROM public.report_events AS event
+        WHERE event.report_id = evidence.report_id
+          AND event.event_type = 'evidence_retention_attempt_failed'
+          AND event.note = 'Retention deletion attempt failed for evidence ' || evidence.id::text || '.'
+      ) AS attempts ON TRUE
+      WHERE evidence.uploaded_at <= now() - interval '90 days'
+    ),
+    new_candidates AS (
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at
+      FROM eligible
+      WHERE last_attempt_at IS NULL
+      ORDER BY uploaded_at ASC, id ASC
+      LIMIT ${BATCH_SIZE}
+    ),
+    retry_candidates AS (
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at
+      FROM eligible
+      WHERE last_attempt_at IS NOT NULL
+      ORDER BY last_attempt_at ASC, uploaded_at ASC, id ASC
+      LIMIT 12
+    )
     SELECT id, report_id, storage_key, uploaded_at
-    FROM public.evidence_files
-    WHERE uploaded_at <= now() - interval '90 days'
-    ORDER BY uploaded_at ASC
+    FROM (
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at, 0 AS priority
+      FROM retry_candidates
+      UNION ALL
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at, 1 AS priority
+      FROM new_candidates
+    ) AS scheduled
+    ORDER BY priority ASC, last_attempt_at ASC NULLS FIRST, uploaded_at ASC, id ASC
     LIMIT ${BATCH_SIZE}
   `;
 
   const result = { examined: 0, deleted: 0, failed: 0 };
   const base = gatewayUrl.replace(/\/+$/, "");
+  const recordFailure = async item => {
+    if (!item || !UUID.test(String(item.id || "")) || !UUID.test(String(item.report_id || ""))) return;
+    try {
+      await sql`
+        INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+        SELECT evidence.report_id, 'system', 'evidence_retention_attempt_failed',
+          'Retention deletion attempt failed for evidence ' || evidence.id::text || '.'
+        FROM public.evidence_files AS evidence
+        WHERE evidence.id = ${item.id} AND evidence.report_id = ${item.report_id}
+      `;
+    } catch { /* best effort; the next pass still retries if the audit store is unavailable */ }
+  };
 
-  for (const item of candidates || []) {
+
+  await processWithConcurrency(candidates || [], async item => {
     result.examined += 1;
     if (!item || !UUID.test(String(item.id || ""))
         || !UUID.test(String(item.report_id || ""))
         || !isEvidenceStorageKey(item.storage_key)
+        || !isEvidenceStorageKeyForId(item.storage_key, item.id)
         || !isRetentionExpired(item.uploaded_at)) {
+      await recordFailure(item);
       result.failed += 1;
-      continue;
+      return;
     }
 
     try {
-      const response = await fetchImpl(base + "/delete", {
-        method: "DELETE",
-        headers: {
-          Authorization: "Bearer " + gatewaySecret,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ objectKey: item.storage_key }),
-        signal: AbortSignal.timeout(15000),
-        cache: "no-store",
-        redirect: "error"
-      });
-      let payload;
-      try { payload = await response.json(); } catch { payload = null; }
-      if (!response.ok || !payload || payload.ok !== true) {
+      // Promotion copies quarantine/{id} to evidence/{id}. Delete both
+      // namespaces so a partial promotion cannot leave an untracked R2 object.
+      const keys = ["quarantine/" + item.id, "evidence/" + item.id];
+      let storageConfirmed = true;
+      for (const key of keys) {
+        if (!await deleteStorageObject(base, key, gatewaySecret, fetchImpl)) {
+          storageConfirmed = false;
+          break;
+        }
+      }
+      if (!storageConfirmed) {
+        await recordFailure(item);
         result.failed += 1;
-        continue;
+        return;
       }
 
-      // Object deletion is idempotent. If this SQL statement fails, the next
-      // daily run can safely retry and still create the audit event atomically.
+      // Do not remove metadata or its audit trail until both private objects
+      // have been confirmed deleted. Missing objects are idempotent success.
       const removed = await sql`
         WITH deleted_evidence AS (
           DELETE FROM public.evidence_files
@@ -75,24 +149,31 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         audit_event AS (
           INSERT INTO public.report_events (report_id, actor_id, event_type, note)
           SELECT report_id, 'system', 'evidence_retention_deleted',
-            'Evidence object and metadata deleted under the 90-day retention schedule.'
+            'Evidence objects and metadata deleted under the 90-day retention schedule.'
           FROM deleted_evidence
           RETURNING report_id
         )
         SELECT report_id FROM audit_event
       `;
       if (removed && removed.length === 1) result.deleted += 1;
+      else {
+        await recordFailure(item);
+        result.failed += 1;
+      }
     } catch {
+      await recordFailure(item);
       result.failed += 1;
     }
-  }
+  });
   return result;
 }
 
 module.exports = {
   RETENTION_DAYS,
   BATCH_SIZE,
+  CONCURRENCY,
   isEvidenceStorageKey,
+  isEvidenceStorageKeyForId,
   isRetentionExpired,
   deleteExpiredEvidence
 };

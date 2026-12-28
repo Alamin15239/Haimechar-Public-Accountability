@@ -1,12 +1,17 @@
 name: Evidence security checks
 # Re-run security verification after credential rotation.
+# Keep scheduled endpoint authorization and orchestration tests in this PR gate.
 
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - "api/evidence-upload.js"
+      - "api/evidence-upload.test.js"
       - "api/evidence-retention.js"
+      - "api/evidence-retention.test.js"
+      - "api/_lib/evidence-quarantine-cleanup.js"
+      - "api/_lib/evidence-quarantine-cleanup.test.js"
       - "api/_lib/evidence-upload-config.js"
       - "api/_lib/evidence-upload-config.test.js"
       - "api/_lib/evidence-retention.js"
@@ -35,7 +40,11 @@ on:
     branches: [main]
     paths:
       - "api/evidence-upload.js"
+      - "api/evidence-upload.test.js"
       - "api/evidence-retention.js"
+      - "api/evidence-retention.test.js"
+      - "api/_lib/evidence-quarantine-cleanup.js"
+      - "api/_lib/evidence-quarantine-cleanup.test.js"
       - "api/_lib/evidence-upload-config.js"
       - "api/_lib/evidence-upload-config.test.js"
       - "api/_lib/evidence-retention.js"
@@ -76,6 +85,12 @@ jobs:
         run: node --test api/_lib/evidence-gateway-request.test.js
       - name: Test upload feature gate
         run: node --test api/_lib/evidence-upload-config.test.js
+      - name: Test public evidence upload lifecycle and failure recovery
+        run: node --test api/evidence-upload.test.js
+      - name: Test retryable quarantine cleanup
+        run: node --test api/_lib/evidence-quarantine-cleanup.test.js
+      - name: Test scheduled evidence retention endpoint authorization and orchestration
+        run: node --test api/evidence-retention.test.js
       - name: Test evidence retention policy
         run: node --test api/_lib/evidence-retention.test.js
       - name: Test private R2 evidence gateway
@@ -84,6 +99,9 @@ jobs:
         run: |
           node --check api/evidence-upload.js
           node --check api/evidence-retention.js
+          node --check api/evidence-retention.test.js
+          node --check api/_lib/evidence-quarantine-cleanup.js
+          node --check api/_lib/evidence-quarantine-cleanup.test.js
           node --check api/_lib/evidence-upload-config.js
           node --check api/_lib/evidence-gateway-request.js
           node --check api/_lib/bouncer-scanner.js
