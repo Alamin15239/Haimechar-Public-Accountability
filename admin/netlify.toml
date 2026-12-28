@@ -47,3 +47,9 @@
   to = "/.netlify/functions/report-detail"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/api/report-update"
+  to = "/.netlify/functions/report-update"
+  status = 200
+  force = true
