@@ -9,24 +9,42 @@ function parseBody(event) {
   return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
 }
 
+function errorResponse(statusCode, message) {
+  return {
+    statusCode,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    },
+    body: JSON.stringify({ error: message })
+  };
+}
+
 function createAdapter(handler) {
   return async function netlifyHandler(event) {
-    const headers = {};
-    let statusCode = 200;
-    let body = "";
-    let sent = false;
     const reqHeaders = {};
     for (const [key, value] of Object.entries(event.headers || {})) {
       reqHeaders[key.toLowerCase()] = value;
     }
 
-    const req = {
-      method: event.httpMethod || "GET",
-      headers: reqHeaders,
-      body: parseBody({ ...event, headers: reqHeaders }),
-      query: event.queryStringParameters || {},
-      url: event.rawUrl || event.path || "/"
-    };
+    let req;
+    try {
+      req = {
+        method: event.httpMethod || "GET",
+        headers: reqHeaders,
+        body: parseBody({ ...event, headers: reqHeaders }),
+        query: event.queryStringParameters || {},
+        url: event.rawUrl || event.path || "/"
+      };
+    } catch {
+      return errorResponse(400, "Invalid request");
+    }
+
+    const headers = {};
+    let statusCode = 200;
+    let body = "";
+    let sent = false;
     const res = {
       setHeader(name, value) { headers[name] = value; },
       status(code) { statusCode = code; return this; },
@@ -45,16 +63,8 @@ function createAdapter(handler) {
         body = "";
       }
       return { statusCode, headers, body };
-    } catch (error) {
-      return {
-        statusCode: 400,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store",
-          "X-Content-Type-Options": "nosniff"
-        },
-        body: JSON.stringify({ error: "Invalid request" })
-      };
+    } catch {
+      return errorResponse(500, "Request could not be completed");
     }
   };
 }
