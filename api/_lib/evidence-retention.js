@@ -1,5 +1,12 @@
 const RETENTION_DAYS = 90;
 const BATCH_SIZE = 25;
+
+const CONCURRENCY = 5;
+async function processWithConcurrency(items, worker) {
+  for (let index = 0; index < items.length; index += CONCURRENCY) {
+    await Promise.all(items.slice(index, index + CONCURRENCY).map(worker));
+  }
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isEvidenceStorageKey(key) {
@@ -27,7 +34,7 @@ async function deleteStorageObject(base, objectKey, gatewaySecret, fetchImpl) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ objectKey }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(10000),
     cache: "no-store",
     redirect: "error"
   });
@@ -54,7 +61,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
   const result = { examined: 0, deleted: 0, failed: 0 };
   const base = gatewayUrl.replace(/\/+$/, "");
 
-  for (const item of candidates || []) {
+  await processWithConcurrency(candidates || [], async item => {
     result.examined += 1;
     if (!item || !UUID.test(String(item.id || ""))
         || !UUID.test(String(item.report_id || ""))
@@ -62,7 +69,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         || !isEvidenceStorageKeyForId(item.storage_key, item.id)
         || !isRetentionExpired(item.uploaded_at)) {
       result.failed += 1;
-      continue;
+      return;
     }
 
     try {
@@ -78,7 +85,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
       }
       if (!storageConfirmed) {
         result.failed += 1;
-        continue;
+        return;
       }
 
       // Do not remove metadata or its audit trail until both private objects
@@ -106,13 +113,14 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
     } catch {
       result.failed += 1;
     }
-  }
+  });
   return result;
 }
 
 module.exports = {
   RETENTION_DAYS,
   BATCH_SIZE,
+  CONCURRENCY,
   isEvidenceStorageKey,
   isEvidenceStorageKeyForId,
   isRetentionExpired,
