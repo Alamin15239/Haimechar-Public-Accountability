@@ -51,10 +51,17 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
   }
 
   const candidates = await sql`
-    SELECT id, report_id, storage_key, uploaded_at
-    FROM public.evidence_files
-    WHERE uploaded_at <= now() - interval '90 days'
-    ORDER BY uploaded_at ASC
+    SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.uploaded_at
+    FROM public.evidence_files AS evidence
+    LEFT JOIN LATERAL (
+      SELECT max(event.created_at) AS last_attempt_at
+      FROM public.report_events AS event
+      WHERE event.report_id = evidence.report_id
+        AND event.event_type = 'evidence_retention_attempt_failed'
+        AND event.note = 'Retention deletion attempt failed for evidence ' || evidence.id::text || '.'
+    ) AS attempts ON TRUE
+    WHERE evidence.uploaded_at <= now() - interval '90 days'
+    ORDER BY attempts.last_attempt_at ASC NULLS FIRST, evidence.uploaded_at ASC, evidence.id ASC
     LIMIT ${BATCH_SIZE}
   `;
 
@@ -68,6 +75,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         || !isEvidenceStorageKey(item.storage_key)
         || !isEvidenceStorageKeyForId(item.storage_key, item.id)
         || !isRetentionExpired(item.uploaded_at)) {
+      await recordFailure(item);
       result.failed += 1;
       return;
     }
@@ -84,6 +92,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         }
       }
       if (!storageConfirmed) {
+        await recordFailure(item);
         result.failed += 1;
         return;
       }
@@ -109,8 +118,12 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         SELECT report_id FROM audit_event
       `;
       if (removed && removed.length === 1) result.deleted += 1;
-      else result.failed += 1;
+      else {
+        await recordFailure(item);
+        result.failed += 1;
+      }
     } catch {
+      await recordFailure(item);
       result.failed += 1;
     }
   });
