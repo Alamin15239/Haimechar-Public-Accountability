@@ -1,5 +1,6 @@
 name: Evidence security checks
 # Re-run security verification after credential rotation.
+# Keep scheduled endpoint authorization and orchestration tests in this PR gate.
 
 on:
   workflow_dispatch:
