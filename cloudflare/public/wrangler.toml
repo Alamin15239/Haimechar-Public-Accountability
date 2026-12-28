@@ -1,0 +1,27 @@
+name = "haimechar-public"
+main = "worker.js"
+compatibility_date = "2026-12-28"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../../dist/cloudflare-public"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = true
+
+[vars]
+REPORT_INTAKE_ENABLED = "false"
+EVIDENCE_UPLOAD_ENABLED = "false"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
