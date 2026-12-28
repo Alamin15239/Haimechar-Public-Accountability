@@ -26,6 +26,11 @@ function json(status, value, headers = {}) {
 async function invoke(handler, request, url) {
   const headersIn = Object.create(null);
   for (const [key, value] of request.headers) headersIn[key.toLowerCase()] = value;
+  // Cloudflare overwrites this edge-provided address header; the rate limiter
+  // consumes only the validated address and stores an HMAC digest.
+  if (!headersIn["x-real-ip"] && request.headers.get("cf-connecting-ip")) {
+    headersIn["x-real-ip"] = request.headers.get("cf-connecting-ip");
+  }
 
   let body = {};
   if (request.method !== "GET" && request.method !== "HEAD") {
