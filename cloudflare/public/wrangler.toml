@@ -12,6 +12,7 @@ not_found_handling = "404-page"
 run_worker_first = true
 
 [vars]
+PUBLIC_ORIGIN = "https://haimechar-public.haimechar.workers.dev"
 REPORT_INTAKE_ENABLED = "false"
 EVIDENCE_UPLOAD_ENABLED = "false"
 
