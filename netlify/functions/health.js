@@ -1,6 +1,4 @@
-const { neon } = require("@neondatabase/serverless");
-
-function createHandler({ env = process.env, getSql = (url) => neon(url), logger = console } = {}) {
+function createHandler({ env = process.env, getSql = (url) => require("@neondatabase/serverless").neon(url), logger = console } = {}) {
   const headers = {
     "Cache-Control": "no-store, max-age=0",
     "X-Content-Type-Options": "nosniff",
