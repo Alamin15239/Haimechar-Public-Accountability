@@ -31,7 +31,7 @@ function createEvidenceUploadHandler(dependencies = {}) {
   }
 
   async function gatewayRequest(path, options) {
-    const base = env.R2_UPLOAD_GATEWAY_URL.replace(/\\/+$/, "");
+    const base = env.R2_UPLOAD_GATEWAY_URL.replace(/\/+$/, "");
     return fetchImpl(base + path, {
       ...options,
       signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
@@ -61,7 +61,7 @@ function createEvidenceUploadHandler(dependencies = {}) {
     try { result = await response.json(); } catch { result = null; }
     if (!response.ok || !result || result.ok !== true
         || typeof result.objectKey !== "string"
-        || !/^evidence\\/[0-9a-f-]{36}$/i.test(result.objectKey)
+        || !/^evidence\/[0-9a-f-]{36}$/i.test(result.objectKey)
         || result.sizeBytes !== sizeBytes
         || result.contentType !== contentType) {
       throw new Error("Private evidence promotion did not return a verified result");
