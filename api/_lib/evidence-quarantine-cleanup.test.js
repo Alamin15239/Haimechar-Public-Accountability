@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   BATCH_SIZE,
+  CONCURRENCY,
   CLEANUP_EVENT,
   isCleanEvidenceRecord,
   deleteQuarantineCopy
@@ -31,7 +32,8 @@ function makeSql({ markerError, markerRows = [{ id: 1 }], candidates = [candidat
 }
 
 test("cleanup batch is bounded and only clean evidence records with matching UUID keys qualify", () => {
-  assert.equal(BATCH_SIZE, 50);
+  assert.equal(BATCH_SIZE, 25);
+  assert.equal(CONCURRENCY, 5);
   assert.equal(CLEANUP_EVENT, "evidence_quarantine_cleanup_succeeded");
   assert.equal(isCleanEvidenceRecord(candidate), true);
   assert.equal(isCleanEvidenceRecord({ ...candidate, scan_status: "pending" }), false);
@@ -120,4 +122,30 @@ test("an already-recorded cleanup marker is counted as skipped without failing",
     fetchImpl: async () => Response.json({ ok: true }, { status: 200 })
   });
   assert.deepEqual(result, { examined: 1, cleaned: 0, skipped: 1, failed: 0 });
+});
+
+
+test("quarantine cleanup processes candidates with a bounded concurrency of five", async () => {
+  const candidates = Array.from({ length: 12 }, (_, index) => {
+    const id = "6d9a8f7e-6b5c-4d3e-8f2a-" + String(index + 1).padStart(12, "0");
+    return { id, report_id: REPORT_ID, storage_key: "evidence/" + id, scan_status: "clean" };
+  });
+  const sql = makeSql({ candidates });
+  let active = 0;
+  let maximum = 0;
+  const result = await deleteQuarantineCopy({
+    sql,
+    gatewayUrl: "https://gateway.example",
+    gatewaySecret: SECRET,
+    fetchImpl: async () => {
+      active += 1;
+      maximum = Math.max(maximum, active);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      active -= 1;
+      return Response.json({ ok: true }, { status: 200 });
+    }
+  });
+  assert.deepEqual(result, { examined: 12, cleaned: 12, skipped: 0, failed: 0 });
+  assert.ok(maximum > 1);
+  assert.ok(maximum <= 5);
 });
