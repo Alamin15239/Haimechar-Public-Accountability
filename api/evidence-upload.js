@@ -8,72 +8,84 @@ const { scanWithBouncer } = require("./_lib/bouncer-scanner");
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
 const GATEWAY_TIMEOUT_MS = 15000;
 
-function gatewayConfig() {
-  return isEvidenceUploadEnabled(process.env);
-}
+function createEvidenceUploadHandler(dependencies = {}) {
+  const env = dependencies.env || process.env;
+  const neonImpl = dependencies.neon || neon;
+  const reserveUploadSlotImpl = dependencies.reserveUploadSlot || reserveUploadSlot;
+  const releaseUploadSlotImpl = dependencies.releaseUploadSlot || releaseUploadSlot;
+  const inspectEvidenceImpl = dependencies.inspectEvidence || inspectEvidence;
+  const readLimitedBodyImpl = dependencies.readLimitedBody || readLimitedBody;
+  const isEvidenceUploadEnabledImpl = dependencies.isEvidenceUploadEnabled || isEvidenceUploadEnabled;
+  const scanWithBouncerImpl = dependencies.scanWithBouncer || scanWithBouncer;
+  const fetchImpl = dependencies.fetch || fetch;
+  const logger = dependencies.logger || console;
 
-function bearerToken(req) {
-  const header = req.headers.authorization;
-  if (typeof header !== "string" || !header.startsWith("Bearer ")) return null;
-  return header.slice(7);
-}
-
-async function gatewayRequest(path, options) {
-  const base = process.env.R2_UPLOAD_GATEWAY_URL.replace(/\/+$/, "");
-  return fetch(base + path, {
-    ...options,
-    signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
-  });
-}
-
-async function scanEvidence(inspected) {
-  return scanWithBouncer({
-    bytes: inspected.bytes,
-    fileName: inspected.originalFilename,
-    mimeType: inspected.contentType,
-    sha256: inspected.sha256Hex,
-    apiKey: process.env.BOUNCER_API_KEY
-  });
-}
-
-async function promoteEvidence(objectKey, sizeBytes, contentType) {
-  const response = await gatewayRequest("/promote", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ objectKey })
-  });
-  let result;
-  try { result = await response.json(); } catch { result = null; }
-  if (!response.ok || !result || result.ok !== true
-      || typeof result.objectKey !== "string"
-      || !/^evidence\/[0-9a-f-]{36}$/i.test(result.objectKey)
-      || result.sizeBytes !== sizeBytes
-      || result.contentType !== contentType) {
-    throw new Error("Private evidence promotion did not return a verified result");
+  function gatewayConfig() {
+    return isEvidenceUploadEnabledImpl(env);
   }
-  return result.objectKey;
-}
 
-async function deleteQuarantineEvidence(objectKey) {
-  const response = await gatewayRequest("/delete", {
-    method: "DELETE",
-    headers: {
-      Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ objectKey })
-  });
-  let result;
-  try { result = await response.json(); } catch { result = null; }
-  if (!response.ok || !result || result.ok !== true) {
-    throw new Error("Quarantine cleanup was not confirmed");
+  function bearerToken(req) {
+    const header = req.headers.authorization;
+    if (typeof header !== "string" || !header.startsWith("Bearer ")) return null;
+    return header.slice(7);
   }
-}
 
-module.exports = async function handler(req, res) {
+  async function gatewayRequest(path, options) {
+    const base = env.R2_UPLOAD_GATEWAY_URL.replace(/\\/+$/, "");
+    return fetchImpl(base + path, {
+      ...options,
+      signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
+    });
+  }
+
+  async function scanEvidence(inspected) {
+    return scanWithBouncerImpl({
+      bytes: inspected.bytes,
+      fileName: inspected.originalFilename,
+      mimeType: inspected.contentType,
+      sha256: inspected.sha256Hex,
+      apiKey: env.BOUNCER_API_KEY
+    });
+  }
+
+  async function promoteEvidence(objectKey, sizeBytes, contentType) {
+    const response = await gatewayRequest("/promote", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + env.R2_UPLOAD_GATEWAY_SECRET,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ objectKey })
+    });
+    let result;
+    try { result = await response.json(); } catch { result = null; }
+    if (!response.ok || !result || result.ok !== true
+        || typeof result.objectKey !== "string"
+        || !/^evidence\\/[0-9a-f-]{36}$/i.test(result.objectKey)
+        || result.sizeBytes !== sizeBytes
+        || result.contentType !== contentType) {
+      throw new Error("Private evidence promotion did not return a verified result");
+    }
+    return result.objectKey;
+  }
+
+  async function deleteQuarantineEvidence(objectKey) {
+    const response = await gatewayRequest("/delete", {
+      method: "DELETE",
+      headers: {
+        Authorization: "Bearer " + env.R2_UPLOAD_GATEWAY_SECRET,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ objectKey })
+    });
+    let result;
+    try { result = await response.json(); } catch { result = null; }
+    if (!response.ok || !result || result.ok !== true) {
+      throw new Error("Quarantine cleanup was not confirmed");
+    }
+  }
+
+  return async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
@@ -96,31 +108,31 @@ module.exports = async function handler(req, res) {
   let sql;
   let reservation;
   try {
-    sql = neon(process.env.DATABASE_URL);
-    reservation = await reserveUploadSlot(sql, token);
+    sql = neonImpl(env.DATABASE_URL);
+    reservation = await reserveUploadSlotImpl(sql, token);
     if (!reservation) return res.status(403).json({ error: "Upload permission is expired, revoked or exhausted" });
   } catch (error) {
-    console.error("Evidence capability check failed:", error?.message || "unknown error");
+    logger.error("Evidence capability check failed:", error?.message || "unknown error");
     return res.status(503).json({ error: "Evidence upload is temporarily unavailable" });
   }
 
   const contentType = req.headers["content-type"];
   if (typeof contentType !== "string") {
-    await releaseUploadSlot(sql, reservation.id).catch(() => false);
+    await releaseUploadSlotImpl(sql, reservation.id).catch(() => false);
     return res.status(415).json({ error: "Unsupported evidence type" });
   }
   const declaredLength = Number(req.headers["content-length"] || 0);
   if (declaredLength > MAX_EVIDENCE_BYTES) {
-    await releaseUploadSlot(sql, reservation.id).catch(() => false);
+    await releaseUploadSlotImpl(sql, reservation.id).catch(() => false);
     return res.status(413).json({ error: "Evidence exceeds the 10 MiB limit" });
   }
 
   let inspected;
   try {
-    const bytes = await readLimitedBody(req, MAX_EVIDENCE_BYTES);
-    inspected = inspectEvidence(bytes, contentType, req.headers["x-evidence-filename"]);
+    const bytes = await readLimitedBodyImpl(req, MAX_EVIDENCE_BYTES);
+    inspected = inspectEvidenceImpl(bytes, contentType, req.headers["x-evidence-filename"]);
   } catch (error) {
-    await releaseUploadSlot(sql, reservation.id).catch(() => false);
+    await releaseUploadSlotImpl(sql, reservation.id).catch(() => false);
     const status = error instanceof RangeError ? 413 : 415;
     return res.status(status).json({ error: status === 413 ? "Evidence size is invalid" : "Evidence content is not an allowed file type" });
   }
@@ -130,7 +142,7 @@ module.exports = async function handler(req, res) {
     const gatewayResponse = await gatewayRequest("/upload", {
       method: "POST",
       headers: {
-        Authorization: "Bearer " + process.env.R2_UPLOAD_GATEWAY_SECRET,
+        Authorization: "Bearer " + env.R2_UPLOAD_GATEWAY_SECRET,
         "Content-Type": inspected.contentType,
         "Content-Length": String(inspected.sizeBytes)
       },
@@ -146,7 +158,7 @@ module.exports = async function handler(req, res) {
         || gatewayResult.sizeBytes !== inspected.sizeBytes
         || gatewayResult.contentType !== inspected.contentType) {
       if (gatewayResponse.status >= 400 && gatewayResponse.status < 500) {
-        await releaseUploadSlot(sql, reservation.id).catch(() => false);
+        await releaseUploadSlotImpl(sql, reservation.id).catch(() => false);
       }
       return res.status(503).json({ error: "Evidence could not be stored securely" });
     }
@@ -204,7 +216,7 @@ module.exports = async function handler(req, res) {
         try {
           await deleteQuarantineEvidence(uploadedObjectKey);
         } catch (cleanupError) {
-          console.error("Promoted evidence quarantine cleanup failed:", cleanupError?.message || "unknown error");
+          logger.error("Promoted evidence quarantine cleanup failed:", cleanupError?.message || "unknown error");
         }
       } else {
         await sql`
@@ -223,13 +235,13 @@ module.exports = async function handler(req, res) {
         try {
           await deleteQuarantineEvidence(uploadedObjectKey);
         } catch (cleanupError) {
-          console.error("Rejected evidence cleanup failed; cleanup remains outstanding:",
+          logger.error("Rejected evidence cleanup failed; cleanup remains outstanding:",
             cleanupError?.message || "unknown error");
         }
       }
     } catch (scanError) {
       // Fail closed: the evidence remains private and pending until a verified scan can complete.
-      console.error("Evidence scan deferred:", scanError?.message || "unknown error");
+      logger.error("Evidence scan deferred:", scanError?.message || "unknown error");
     }
 
     return res.status(201).json({
@@ -239,19 +251,23 @@ module.exports = async function handler(req, res) {
       scanStatus
     });
   } catch (error) {
-    console.error("Evidence upload failed:", error?.message || "unknown error");
+    logger.error("Evidence upload failed:", error?.message || "unknown error");
     if (uploadedObjectKey) {
       try {
         await deleteQuarantineEvidence(uploadedObjectKey);
-        await releaseUploadSlot(sql, reservation.id).catch(() => false);
+        await releaseUploadSlotImpl(sql, reservation.id).catch(() => false);
       } catch (cleanupError) {
-        console.error("Evidence quarantine cleanup failed:", cleanupError?.message || "unknown error");
+        logger.error("Evidence quarantine cleanup failed:", cleanupError?.message || "unknown error");
       }
     } else {
       // A network failure can have an unknown outcome; retain the reservation to prevent quota bypass.
     }
     return res.status(503).json({ error: "Evidence upload could not be completed" });
   }
-};
+  };
+}
 
+const handler = createEvidenceUploadHandler();
+module.exports = handler;
+module.exports.createEvidenceUploadHandler = createEvidenceUploadHandler;
 module.exports.config = { api: { bodyParser: false } };
