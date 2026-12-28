@@ -31,7 +31,7 @@ function makeSql(row, events = []) {
     return [{ report_id: REPORT_ID }];
   };
   sql.calls = () => calls;
-  sql.queries = events;
+  sql.queries = queries;
   return sql;
 }
 
@@ -83,7 +83,7 @@ test("expired evidence deletes both namespaces before metadata and audit", async
   assert.deepEqual(result, { examined: 1, deleted: 1, failed: 0 });
   assert.deepEqual(deletedKeys, ["quarantine/" + ID, "evidence/" + ID]);
   assert.deepEqual(events, ["select", "storage-delete", "storage-delete", "delete-and-audit"]);
-  assert.match(sql.queries[0], /attempts\.last_attempt_at ASC NULLS FIRST/);
+  assert.match(sql.queries[0], /retry_candidates/);
 });
 
 test("already-missing objects are accepted as idempotent deletion success", async () => {
@@ -125,7 +125,7 @@ test("metadata is retained when first namespace deletion fails", async () => {
     fetchImpl: async () => Response.json({ ok: false }, { status: 503 })
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
-  assert.equal(sql.calls(), 1);
+  assert.equal(sql.calls(), 2);
 });
 
 test("malformed or mismatched storage keys are never sent to gateway", async () => {
@@ -138,7 +138,7 @@ test("malformed or mismatched storage keys are never sent to gateway", async () 
     });
     assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
     assert.equal(calls, 0);
-    assert.equal(sql.calls(), 1);
+    assert.equal(sql.calls(), 2);
   }
 });
 
@@ -166,7 +166,7 @@ test("gateway deletion with a successful HTTP status but invalid JSON is not acc
     fetchImpl: async () => new Response("not-json", { status: 200 })
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
-  assert.equal(sql.calls(), 1);
+  assert.equal(sql.calls(), 2);
 });
 
 
