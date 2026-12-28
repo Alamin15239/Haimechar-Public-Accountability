@@ -24,7 +24,9 @@ async function invokeRescan({
   scannerError = null,
   failCompletion = false,
   failClaimRelease = false,
-  failDeferredAudit = false
+  failDeferredAudit = false,
+  authMode = "admin",
+  originAllowed = true
 } = {}) {
   const originalFetch = global.fetch;
   const originalLoad = Module._load;
@@ -72,8 +74,14 @@ async function invokeRescan({
     "@neondatabase/serverless": { neon: () => sql },
     "./_lib/auth": {
       config: () => true,
-      requireAdmin: () => ({ email: "admin@example.test" }),
-      originAllowed: () => true
+      requireAdmin: (_req, res) => {
+        if (authMode === "unauthenticated") {
+          res.status(401).json({ error: "Administrator authentication required" });
+          return null;
+        }
+        return { email: "admin@example.test" };
+      },
+      originAllowed: () => originAllowed
     },
     "./_lib/bouncer-scanner": {
       scanWithBouncer: async () => {
@@ -245,4 +253,23 @@ test("claim release failure does not mask a deferred audit write failure", async
   });
   assert.equal(result.status, 503);
   assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
+});
+
+
+test("unauthenticated administrator request is rejected before database or storage access", async () => {
+  const result = await invokeRescan({ authMode: "unauthenticated" });
+  assert.equal(result.status, 401);
+  assert.deepEqual(result.body, { error: "Administrator authentication required" });
+  assert.deepEqual(result.sqlCalls, []);
+  assert.deepEqual(result.gatewayCalls, []);
+  assert.equal(result.scannerCalls, 0);
+});
+
+test("request with an invalid Origin is rejected before database or storage access", async () => {
+  const result = await invokeRescan({ originAllowed: false });
+  assert.equal(result.status, 403);
+  assert.deepEqual(result.body, { error: "Origin not allowed" });
+  assert.deepEqual(result.sqlCalls, []);
+  assert.deepEqual(result.gatewayCalls, []);
+  assert.equal(result.scannerCalls, 0);
 });
