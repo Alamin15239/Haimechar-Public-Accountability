@@ -32,9 +32,8 @@ test("public SITE_ID builds only public static assets and public functions", asy
   assert.equal(result.kind, "public");
   assert.deepEqual((await fs.readdir(result.publish)).sort(), [...PUBLIC_FILES, "_headers"].sort());
   assert.deepEqual((await fs.readdir(result.functions)).sort(), ["health.js", "public-reports.js"]);
-  await assert.rejects(fs.access(path.join(result.publish, "index.html")).then(async () => {
-    assert.equal((await fs.readFile(path.join(result.publish, "index.html"), "utf8")).startsWith("public:"), true);
-  }));
+  assert.equal((await fs.readFile(path.join(result.publish, "index.html"), "utf8")).startsWith("public:"), true);
+  await assert.rejects(fs.access(path.join(result.publish, "admin.js")));
 });
 
 test("admin SITE_ID builds only private admin assets and admin functions", async (t) => {
