@@ -1,4 +1,3 @@
-const { neon } = require("@neondatabase/serverless");
 const { reserveUploadSlot, releaseUploadSlot } = require("./_lib/upload-sessions");
 const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
 const { readLimitedBody } = require("./_lib/read-limited-body");
@@ -10,7 +9,7 @@ const GATEWAY_TIMEOUT_MS = 15000;
 
 function createEvidenceUploadHandler(dependencies = {}) {
   const env = dependencies.env || process.env;
-  const neonImpl = dependencies.neon || neon;
+  const neonImpl = dependencies.neon || (connectionString => require("@neondatabase/serverless").neon(connectionString));
   const reserveUploadSlotImpl = dependencies.reserveUploadSlot || reserveUploadSlot;
   const releaseUploadSlotImpl = dependencies.releaseUploadSlot || releaseUploadSlot;
   const inspectEvidenceImpl = dependencies.inspectEvidence || inspectEvidence;
