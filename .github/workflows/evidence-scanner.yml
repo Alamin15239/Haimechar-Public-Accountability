@@ -72,6 +72,8 @@ jobs:
         run: node --test admin/api/_lib/evidence-validation.test.js
       - name: Test isolated administrator rescan workflow
         run: node --test admin/api/evidence-rescan.test.js
+      - name: Test private evidence gateway request policy
+        run: node --test api/_lib/evidence-gateway-request.test.js
       - name: Test upload feature gate
         run: node --test api/_lib/evidence-upload-config.test.js
       - name: Test evidence retention policy
@@ -83,6 +85,7 @@ jobs:
           node --check api/evidence-upload.js
           node --check api/evidence-retention.js
           node --check api/_lib/evidence-upload-config.js
+          node --check api/_lib/evidence-gateway-request.js
           node --check api/_lib/bouncer-scanner.js
           node --check cloudflare/evidence-gateway/worker.mjs
           node --check admin/api/evidence-download.js
