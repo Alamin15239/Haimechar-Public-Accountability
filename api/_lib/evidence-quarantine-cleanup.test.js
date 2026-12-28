@@ -63,6 +63,8 @@ test("confirmed idempotent gateway deletion writes a durable audit marker", asyn
   assert.deepEqual(result, { examined: 1, cleaned: 1, skipped: 0, failed: 0 });
   assert.equal(sql.calls.length, 2);
   assert.match(sql.calls[0].query, /retry_candidates/);
+  assert.match(sql.calls[0].query, /LIMIT 12/);
+  assert.equal(sql.calls[0].query.split("LIMIT ?").length - 1, 2);
   assert.ok(sql.calls[1].query.includes("INSERT INTO public.report_events"));
   assert.ok(sql.calls[1].values.includes(CLEANUP_EVENT));
   assert.deepEqual(events, ["storage-delete"]);
