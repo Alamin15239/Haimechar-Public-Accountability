@@ -24,14 +24,14 @@ Never copy the public database URL into `ADMIN_DATABASE_URL`. Do not place secre
 
 ## Function scope in this slice
 
-Only the existing login, session, logout, private report-list, and report-detail metadata handlers are adapted. Report detail exposes evidence metadata and audit events only; it does not expose file bytes.
+The existing login, session, logout, private report-list, report-detail metadata, and report-review update handlers are adapted. Report detail exposes evidence metadata and audit events only; it does not expose file bytes. Review updates require an authenticated session and exact Origin match and write an audit event.
 
-No Netlify routes are added for report updates, evidence download, evidence deletion, malware rescan, or retention cleanup. Do not deploy this slice as a usable admin application until the remaining UI routes are migrated and authenticated end-to-end tests pass.
+No Netlify routes are added for evidence download, evidence deletion, malware rescan, or retention cleanup. The Netlify-only UI hides those unsupported actions. Do not deploy this slice as a usable admin application until authenticated end-to-end tests pass.
 
 ## Required acceptance before release
 
 1. Verify the site's Base directory is `admin` and the deploy publish directory is `dist/netlify-admin`.
-2. Verify static output contains only `index.html`, `admin.css`, and `admin.js`.
+2. Verify static output contains only `index.html`, `admin.css`, `admin.js`, and the generated `netlify-admin-mode.js` capability flag.
 3. Verify Netlify SSO and the separate password gate both work.
 4. Verify unauthenticated access to every private function returns 401 or a generic unavailable response.
 5. Verify Origin enforcement, cookie flags, login throttling, and session expiry on the deployed origin.
