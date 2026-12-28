@@ -15,7 +15,17 @@ function response(status, payload, headers = {}) {
   return new Response(payload, { status, headers });
 }
 
-async function invokeRescan({ verdict = "clean", readBytes = BYTES, claimMode = "claimed" } = {}) {
+async function invokeRescan({
+  verdict = "clean",
+  readBytes = BYTES,
+  claimMode = "claimed",
+  readStatus = 200,
+  promoteStatus = 200,
+  scannerError = null,
+  failCompletion = false,
+  failClaimRelease = false,
+  failDeferredAudit = false
+} = {}) {
   const originalFetch = global.fetch;
   const originalLoad = Module._load;
   const envNames = [
@@ -41,6 +51,16 @@ async function invokeRescan({ verdict = "clean", readBytes = BYTES, claimMode = 
   const sql = async (strings, ...values) => {
     const statement = strings.join("?");
     sqlCalls.push({ statement, values });
+    if (statement.includes("SET scan_claim_token = NULL") && failClaimRelease) {
+      throw new Error("synthetic claim release failure");
+    }
+    if (statement.includes("evidence_rescan_deferred") && failDeferredAudit) {
+      throw new Error("synthetic deferred audit failure");
+    }
+    if ((statement.includes("evidence_rescan_clean") || statement.includes("evidence_rescan_rejected"))
+        && failCompletion) {
+      throw new Error("synthetic completion transaction failure");
+    }
     if (statement.includes("RETURNING id, report_id, storage_key")) {
       return claimMode === "claimed" ? [claimedRow] : [];
     }
@@ -56,7 +76,11 @@ async function invokeRescan({ verdict = "clean", readBytes = BYTES, claimMode = 
       originAllowed: () => true
     },
     "./_lib/bouncer-scanner": {
-      scanWithBouncer: async () => { scannerCalls += 1; return verdict; }
+      scanWithBouncer: async () => {
+        scannerCalls += 1;
+        if (scannerError) throw scannerError;
+        return verdict;
+      }
     }
   };
 
@@ -71,14 +95,14 @@ async function invokeRescan({ verdict = "clean", readBytes = BYTES, claimMode = 
     const path = new URL(String(url)).pathname;
     gatewayCalls.push({ path, method: options.method || "GET" });
     if (path === "/read-quarantine") {
-      return response(200, readBytes, {
+      return response(readStatus, readBytes, {
         "X-Evidence-Content-Type": "application/pdf",
         "X-Evidence-Size": String(BYTES.length)
       });
     }
     if (path === "/promote") {
-      return response(200, JSON.stringify({
-        ok: true,
+      return response(promoteStatus, JSON.stringify({
+        ok: promoteStatus >= 200 && promoteStatus < 300,
         objectKey: "evidence/" + EVIDENCE_ID,
         sizeBytes: BYTES.length,
         contentType: "application/pdf"
@@ -164,4 +188,61 @@ test("a missing or already-claimed evidence row returns conflict without reading
   assert.equal(result.status, 409);
   assert.equal(result.scannerCalls, 0);
   assert.deepEqual(result.gatewayCalls, []);
+});
+
+
+test("quarantine read gateway failure fails closed and records deferred audit", async () => {
+  const result = await invokeRescan({ readStatus: 503 });
+  assert.equal(result.status, 503);
+  assert.equal(result.scannerCalls, 0);
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
+  assert.equal(result.gatewayCalls.some((call) => call.path === "/promote"), false);
+});
+
+test("promotion failure leaves evidence unavailable and records deferred audit", async () => {
+  const result = await invokeRescan({ promoteStatus: 500 });
+  assert.equal(result.status, 503);
+  assert.equal(result.scannerCalls, 1);
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
+  assert.equal(result.body.scanStatus, undefined);
+});
+
+test("scanner timeout fails closed and records deferred audit", async () => {
+  const result = await invokeRescan({ scannerError: new Error("synthetic scanner timeout") });
+  assert.equal(result.status, 503);
+  assert.equal(result.scannerCalls, 1);
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
+  assert.equal(result.gatewayCalls.some((call) => call.path === "/promote"), false);
+});
+
+test("unknown scanner verdict fails closed instead of being treated as rejection", async () => {
+  const result = await invokeRescan({ verdict: "unknown" });
+  assert.equal(result.status, 503);
+  assert.equal(result.scannerCalls, 1);
+  assert.equal(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_rejected")), false);
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
+});
+
+test("completion metadata or audit transaction failure triggers deferred recovery audit", async () => {
+  const result = await invokeRescan({ failCompletion: true });
+  assert.equal(result.status, 503);
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("SET scan_claim_token = NULL")));
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
+});
+
+test("deferred audit is attempted even when releasing the claim fails", async () => {
+  const result = await invokeRescan({ readStatus: 503, failClaimRelease: true });
+  assert.equal(result.status, 503);
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("SET scan_claim_token = NULL")));
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
+});
+
+test("claim release failure does not mask a deferred audit write failure", async () => {
+  const result = await invokeRescan({
+    readStatus: 503,
+    failClaimRelease: true,
+    failDeferredAudit: true
+  });
+  assert.equal(result.status, 503);
+  assert.ok(result.sqlCalls.some((call) => call.statement.includes("evidence_rescan_deferred")));
 });
