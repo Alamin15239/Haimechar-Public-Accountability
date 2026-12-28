@@ -5,4 +5,15 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Deliberately no functions directory or API redirects in this static-only slice.
+# Only read-only public endpoints are mapped. Intake, upload and retention stay on the disabled Vercel paths.
+[[redirects]]
+  from = "/api/public-reports"
+  to = "/.netlify/functions/public-reports"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/health"
+  status = 200
+  force = true
