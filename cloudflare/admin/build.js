@@ -28,6 +28,11 @@ async function buildAdminSite({ root = process.cwd(), output = path.join(root, "
     copied.push(name);
   }
 
+  // The shared UI uses this generated flag to hide controls only on the
+  // limited Netlify adapter. Cloudflare has the full authenticated API set.
+  await fs.writeFile(path.join(destination, "netlify-admin-mode.js"), "window.HAIMECHAR_NETLIFY_ADMIN=false;\\n", { mode: 0o644 });
+  copied.push("netlify-admin-mode.js");
+
   for (const forbidden of ["api", "netlify", "scripts", "tests"]) {
     if (await fs.stat(path.join(destination, forbidden)).catch(() => null)) {
       throw new Error("Server-side admin material entered the static bundle: " + forbidden);
