@@ -86,6 +86,8 @@ test("expired evidence deletes both namespaces before metadata and audit", async
   assert.deepEqual(deletedKeys, ["quarantine/" + ID, "evidence/" + ID]);
   assert.deepEqual(events, ["select", "storage-delete", "storage-delete", "delete-and-audit"]);
   assert.match(sql.queries[0], /retry_candidates/);
+  assert.match(sql.queries[0], /LIMIT 12/);
+  assert.equal((sql.queries[0].match(/LIMIT \\?/g) || []).length, 2);
 });
 
 test("already-missing objects are accepted as idempotent deletion success", async () => {
