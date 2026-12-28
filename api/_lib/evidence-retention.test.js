@@ -25,12 +25,13 @@ function makeSql(row, events = []) {
   let calls = 0;
   const sql = async (strings, ...values) => {
     calls += 1;
-    events.push(calls === 1 ? "select" : "delete-and-audit");
+    events.push(calls === 1 ? "select" : strings.join("?").includes("evidence_retention_attempt_failed") ? "attempt-failed" : "delete-and-audit");
     if (calls === 1) return [row];
     assert.ok(values.includes(ID));
     return [{ report_id: REPORT_ID }];
   };
   sql.calls = () => calls;
+  sql.queries = events;
   return sql;
 }
 
@@ -82,6 +83,7 @@ test("expired evidence deletes both namespaces before metadata and audit", async
   assert.deepEqual(result, { examined: 1, deleted: 1, failed: 0 });
   assert.deepEqual(deletedKeys, ["quarantine/" + ID, "evidence/" + ID]);
   assert.deepEqual(events, ["select", "storage-delete", "storage-delete", "delete-and-audit"]);
+  assert.match(sql.queries[0], /attempts\.last_attempt_at ASC NULLS FIRST/);
 });
 
 test("already-missing objects are accepted as idempotent deletion success", async () => {
@@ -113,7 +115,7 @@ test("metadata is retained if either namespace deletion fails", async () => {
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
   assert.equal(count, 2);
-  assert.equal(sql.calls(), 1);
+  assert.equal(sql.calls(), 2);
 });
 
 test("metadata is retained when first namespace deletion fails", async () => {
@@ -154,7 +156,7 @@ test("database failure after storage deletion is reported and retry-safe", async
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
   assert.equal(deletes, 2);
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
 });
 
 test("gateway deletion with a successful HTTP status but invalid JSON is not accepted", async () => {
