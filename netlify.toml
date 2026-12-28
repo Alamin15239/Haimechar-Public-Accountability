@@ -1,0 +1,8 @@
+[build]
+  command = "node scripts/build-netlify-public.js"
+  publish = "dist/netlify-public"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Deliberately no functions directory or API redirects in this static-only slice.
