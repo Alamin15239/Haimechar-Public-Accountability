@@ -62,13 +62,13 @@ test("confirmed idempotent gateway deletion writes a durable audit marker", asyn
   });
   assert.deepEqual(result, { examined: 1, cleaned: 1, skipped: 0, failed: 0 });
   assert.equal(sql.calls.length, 2);
-  assert.match(sql.calls[0].query, /attempts\.last_attempt_at ASC NULLS FIRST/);
+  assert.match(sql.calls[0].query, /retry_candidates/);
   assert.ok(sql.calls[1].query.includes("INSERT INTO public.report_events"));
   assert.ok(sql.calls[1].values.includes(CLEANUP_EVENT));
   assert.deepEqual(events, ["storage-delete"]);
 });
 
-test("gateway failure does not write a marker so the next scheduled run can retry", async () => {
+test("gateway failure records a retry timestamp but no success marker", async () => {
   const sql = makeSql();
   const result = await deleteQuarantineCopy({
     sql,
