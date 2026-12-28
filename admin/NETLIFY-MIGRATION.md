@@ -4,10 +4,10 @@ This is a staged, non-production migration slice. It is not ready to publish.
 
 ## Netlify site configuration
 
-- Set the site's **Base directory** to `admin`.
-- Use the committed `netlify.toml` in this directory.
-- The build publishes only `dist/netlify-admin`, created from the explicit allowlist in `scripts/build-netlify-admin.js`.
-- Functions are sourced from `netlify/functions`; they are not copied into the static publish directory.
+- Keep the Netlify site's **Base directory** at the repository root.
+- The root `netlify.toml` invokes `scripts/build-netlify-site.js` and selects the public or private-admin build using Netlify's immutable `SITE_ID` build variable.
+- The public project ID selects only `dist/netlify-site` public assets and public functions; the admin project ID selects only the allowlisted private-admin assets and private functions.
+- Any unrecognized site ID fails the build closed. The generated functions directory is `dist/netlify-functions`; function source is never copied into the static publish directory.
 - Keep Netlify team SSO required for every deploy.
 
 ## Required runtime environment variables
@@ -30,8 +30,8 @@ No Netlify routes are added for evidence download, evidence deletion, malware re
 
 ## Required acceptance before release
 
-1. Verify the site's Base directory is `admin` and the deploy publish directory is `dist/netlify-admin`.
-2. Verify static output contains only `index.html`, `admin.css`, `admin.js`, and the generated `netlify-admin-mode.js` capability flag.
+1. Verify the admin site's Base directory remains the repository root and the `SITE_ID`-selected output is `dist/netlify-site` with functions from `dist/netlify-functions`.
+2. Verify admin static output contains only `index.html`, `admin.css`, `admin.js`, `netlify-admin-mode.js`, and `_headers`.
 3. Verify Netlify SSO and the separate password gate both work.
 4. Verify unauthenticated access to every private function returns 401 or a generic unavailable response.
 5. Verify Origin enforcement, cookie flags, login throttling, and session expiry on the deployed origin.
