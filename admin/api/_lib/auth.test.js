@@ -81,6 +81,14 @@ test("session cookie is secure, host-scoped and strict same-site", (t) => {
   assert.match(cookieHeader, /Max-Age=7200/);
 });
 
+test("clearing a session cookie expires it immediately", (t) => {
+  configure(t);
+  let cookieHeader = "";
+  auth.clearCookie({ setHeader(name, value) { if (name === "Set-Cookie") cookieHeader = value; } });
+  assert.match(cookieHeader, /Max-Age=0/);
+  assert.match(cookieHeader, /HttpOnly/);
+});
+
 test("state-changing request origin must match the configured origin exactly", (t) => {
   configure(t);
   assert.equal(auth.originAllowed({ headers: { origin: "https://admin.example.test" } }), true);
