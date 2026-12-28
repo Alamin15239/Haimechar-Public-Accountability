@@ -65,22 +65,28 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
       WHERE evidence.uploaded_at <= now() - interval '90 days'
     ),
     new_candidates AS (
-      SELECT id, report_id, storage_key, uploaded_at
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at
       FROM eligible
       WHERE last_attempt_at IS NULL
       ORDER BY uploaded_at ASC, id ASC
-      LIMIT 13
+      LIMIT ${BATCH_SIZE}
     ),
     retry_candidates AS (
-      SELECT id, report_id, storage_key, uploaded_at
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at
       FROM eligible
       WHERE last_attempt_at IS NOT NULL
       ORDER BY last_attempt_at ASC, uploaded_at ASC, id ASC
       LIMIT 12
     )
-    SELECT * FROM new_candidates
-    UNION ALL
-    SELECT * FROM retry_candidates
+    SELECT id, report_id, storage_key, uploaded_at
+    FROM (
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at, 0 AS priority
+      FROM retry_candidates
+      UNION ALL
+      SELECT id, report_id, storage_key, uploaded_at, last_attempt_at, 1 AS priority
+      FROM new_candidates
+    ) AS scheduled
+    ORDER BY priority ASC, last_attempt_at ASC NULLS FIRST, uploaded_at ASC, id ASC
     LIMIT ${BATCH_SIZE}
   `;
 
