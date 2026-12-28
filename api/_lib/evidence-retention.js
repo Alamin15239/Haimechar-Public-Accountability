@@ -51,17 +51,36 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
   }
 
   const candidates = await sql`
-    SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.uploaded_at
-    FROM public.evidence_files AS evidence
-    LEFT JOIN LATERAL (
-      SELECT max(event.created_at) AS last_attempt_at
-      FROM public.report_events AS event
-      WHERE event.report_id = evidence.report_id
-        AND event.event_type = 'evidence_retention_attempt_failed'
-        AND event.note = 'Retention deletion attempt failed for evidence ' || evidence.id::text || '.'
-    ) AS attempts ON TRUE
-    WHERE evidence.uploaded_at <= now() - interval '90 days'
-    ORDER BY attempts.last_attempt_at ASC NULLS FIRST, evidence.uploaded_at ASC, evidence.id ASC
+    WITH eligible AS (
+      SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.uploaded_at,
+        attempts.last_attempt_at
+      FROM public.evidence_files AS evidence
+      LEFT JOIN LATERAL (
+        SELECT max(event.created_at) AS last_attempt_at
+        FROM public.report_events AS event
+        WHERE event.report_id = evidence.report_id
+          AND event.event_type = 'evidence_retention_attempt_failed'
+          AND event.note = 'Retention deletion attempt failed for evidence ' || evidence.id::text || '.'
+      ) AS attempts ON TRUE
+      WHERE evidence.uploaded_at <= now() - interval '90 days'
+    ),
+    new_candidates AS (
+      SELECT id, report_id, storage_key, uploaded_at
+      FROM eligible
+      WHERE last_attempt_at IS NULL
+      ORDER BY uploaded_at ASC, id ASC
+      LIMIT 13
+    ),
+    retry_candidates AS (
+      SELECT id, report_id, storage_key, uploaded_at
+      FROM eligible
+      WHERE last_attempt_at IS NOT NULL
+      ORDER BY last_attempt_at ASC, uploaded_at ASC, id ASC
+      LIMIT 12
+    )
+    SELECT * FROM new_candidates
+    UNION ALL
+    SELECT * FROM retry_candidates
     LIMIT ${BATCH_SIZE}
   `;
 
