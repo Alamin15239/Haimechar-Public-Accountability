@@ -140,6 +140,9 @@ module.exports = async function handler(req, res) {
       sha256: actualHash,
       apiKey: process.env.BOUNCER_API_KEY
     });
+    if (verdict !== "clean" && verdict !== "infected") {
+      throw new Error("Bouncer returned an unsupported malware verdict");
+    }
 
     if (verdict === "clean") {
       const promoteResponse = await gatewayRequest("/promote", {
@@ -219,9 +222,13 @@ module.exports = async function handler(req, res) {
     if (sql && claimed) {
       try {
         await releaseClaim(sql, claimed.id, claimed.scan_claim_token);
+      } catch (releaseError) {
+        console.error("Evidence rescan claim release failed:", releaseError?.message || "unknown error");
+      }
+      try {
         await recordDeferred(sql, claimed.report_id, actor.email);
       } catch (auditError) {
-        console.error("Evidence rescan recovery audit failed:", auditError?.message || "unknown error");
+        console.error("Evidence rescan deferred audit failed:", auditError?.message || "unknown error");
       }
     }
     return res.status(503).json({
