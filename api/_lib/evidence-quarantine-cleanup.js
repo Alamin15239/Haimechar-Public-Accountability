@@ -25,25 +25,44 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
   }
 
   const candidates = await sql`
-    SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.scan_status
-    FROM public.evidence_files AS evidence
-    LEFT JOIN LATERAL (
-      SELECT max(event.created_at) AS last_attempt_at
-      FROM public.report_events AS event
-      WHERE event.report_id = evidence.report_id
-        AND event.event_type = 'evidence_quarantine_cleanup_attempt_failed'
-        AND event.note = 'Quarantine cleanup attempt failed for evidence ' || evidence.id::text || '.'
-    ) AS attempts ON TRUE
-    WHERE evidence.scan_status = 'clean'
-      AND evidence.storage_key = 'evidence/' || evidence.id::text
-      AND NOT EXISTS (
-        SELECT 1
+    WITH eligible AS (
+      SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.scan_status,
+        evidence.uploaded_at, attempts.last_attempt_at
+      FROM public.evidence_files AS evidence
+      LEFT JOIN LATERAL (
+        SELECT max(event.created_at) AS last_attempt_at
         FROM public.report_events AS event
         WHERE event.report_id = evidence.report_id
-          AND event.event_type = ${CLEANUP_EVENT}
-          AND event.note = 'Quarantine copy cleanup confirmed for evidence ' || evidence.id::text || '.'
-      )
-    ORDER BY attempts.last_attempt_at ASC NULLS FIRST, evidence.uploaded_at ASC, evidence.id ASC
+          AND event.event_type = 'evidence_quarantine_cleanup_attempt_failed'
+          AND event.note = 'Quarantine cleanup attempt failed for evidence ' || evidence.id::text || '.'
+      ) AS attempts ON TRUE
+      WHERE evidence.scan_status = 'clean'
+        AND evidence.storage_key = 'evidence/' || evidence.id::text
+        AND NOT EXISTS (
+          SELECT 1
+          FROM public.report_events AS event
+          WHERE event.report_id = evidence.report_id
+            AND event.event_type = ${CLEANUP_EVENT}
+            AND event.note = 'Quarantine copy cleanup confirmed for evidence ' || evidence.id::text || '.'
+        )
+    ),
+    new_candidates AS (
+      SELECT id, report_id, storage_key, scan_status, uploaded_at
+      FROM eligible
+      WHERE last_attempt_at IS NULL
+      ORDER BY uploaded_at ASC, id ASC
+      LIMIT 13
+    ),
+    retry_candidates AS (
+      SELECT id, report_id, storage_key, scan_status, uploaded_at
+      FROM eligible
+      WHERE last_attempt_at IS NOT NULL
+      ORDER BY last_attempt_at ASC, uploaded_at ASC, id ASC
+      LIMIT 12
+    )
+    SELECT * FROM new_candidates
+    UNION ALL
+    SELECT * FROM retry_candidates
     LIMIT ${BATCH_SIZE}
   `;
 
