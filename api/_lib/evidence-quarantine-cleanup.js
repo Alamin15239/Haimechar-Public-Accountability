@@ -34,7 +34,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
   `;
 
   const result = { examined: 0, cleaned: 0, skipped: 0, failed: 0 };
-  const base = gatewayUrl.replace(/\\/+$/, "");
+  const base = gatewayUrl.replace(/\/+$/, "");
 
   for (const item of candidates || []) {
     result.examined += 1;
