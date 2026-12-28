@@ -23,8 +23,10 @@ const candidate = (storageKey = "evidence/" + ID) => ({
 
 function makeSql(row, events = []) {
   let calls = 0;
+  const queries = [];
   const sql = async (strings, ...values) => {
     calls += 1;
+    queries.push(strings.join("?"));
     events.push(calls === 1 ? "select" : strings.join("?").includes("evidence_retention_attempt_failed") ? "attempt-failed" : "delete-and-audit");
     if (calls === 1) return [row];
     assert.ok(values.includes(ID));
