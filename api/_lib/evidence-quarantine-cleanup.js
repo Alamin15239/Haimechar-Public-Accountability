@@ -49,6 +49,21 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
 
   const result = { examined: 0, cleaned: 0, skipped: 0, failed: 0 };
   const base = gatewayUrl.replace(/\/+$/, "");
+  const recordFailure = async item => {
+    if (!item || !UUID.test(String(item.id || "")) || !UUID.test(String(item.report_id || ""))) return;
+    try {
+      await sql`
+        INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+        SELECT evidence.report_id, 'system', 'evidence_quarantine_cleanup_attempt_failed',
+          'Quarantine cleanup attempt failed for evidence ' || evidence.id::text || '.'
+        FROM public.evidence_files AS evidence
+        WHERE evidence.id = ${item.id}
+          AND evidence.report_id = ${item.report_id}
+          AND evidence.scan_status = 'clean'
+      `;
+    } catch { /* best effort; the next scheduled pass remains retryable */ }
+  };
+
 
   await processWithConcurrency(candidates || [], async item => {
     result.examined += 1;
