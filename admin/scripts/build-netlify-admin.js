@@ -16,7 +16,7 @@ async function buildAdmin(root = path.resolve(__dirname, "..")) {
     if (!stat.isFile()) throw new Error(`Admin asset is not a regular file: ${name}`);
     await fs.copyFile(source, path.join(output, name));
   }
-  const modeFlag = "window.HAIMECHAR_NETLIFY_ADMIN=true;\\n";
+  const modeFlag = "window.HAIMECHAR_NETLIFY_ADMIN=true;\n";
   await fs.writeFile(path.join(output, "netlify-admin-mode.js"), modeFlag, { mode: 0o644 });
   return { output, files: [...ADMIN_FILES, "netlify-admin-mode.js"] };
 }
