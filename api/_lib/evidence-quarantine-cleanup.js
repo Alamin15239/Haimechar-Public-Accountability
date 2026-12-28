@@ -1,4 +1,11 @@
-const BATCH_SIZE = 50;
+const BATCH_SIZE = 25;
+
+const CONCURRENCY = 5;
+async function processWithConcurrency(items, worker) {
+  for (let index = 0; index < items.length; index += CONCURRENCY) {
+    await Promise.all(items.slice(index, index + CONCURRENCY).map(worker));
+  }
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CLEANUP_EVENT = "evidence_quarantine_cleanup_succeeded";
 
@@ -36,11 +43,11 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
   const result = { examined: 0, cleaned: 0, skipped: 0, failed: 0 };
   const base = gatewayUrl.replace(/\/+$/, "");
 
-  for (const item of candidates || []) {
+  await processWithConcurrency(candidates || [], async item => {
     result.examined += 1;
     if (!isCleanEvidenceRecord(item)) {
       result.failed += 1;
-      continue;
+      return;
     }
 
     try {
@@ -51,7 +58,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ objectKey: "quarantine/" + item.id }),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(10000),
         cache: "no-store",
         redirect: "error"
       });
@@ -59,7 +66,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
       try { payload = await response.json(); } catch { payload = null; }
       if (!response.ok || !payload || payload.ok !== true) {
         result.failed += 1;
-        continue;
+        return;
       }
 
       // The durable audit marker removes this row from subsequent retry batches.
@@ -87,13 +94,14 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
     } catch {
       result.failed += 1;
     }
-  }
+  });
 
   return result;
 }
 
 module.exports = {
   BATCH_SIZE,
+  CONCURRENCY,
   CLEANUP_EVENT,
   isCleanEvidenceRecord,
   deleteQuarantineCopy
