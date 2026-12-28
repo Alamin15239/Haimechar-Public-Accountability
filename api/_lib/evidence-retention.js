@@ -67,6 +67,19 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
 
   const result = { examined: 0, deleted: 0, failed: 0 };
   const base = gatewayUrl.replace(/\/+$/, "");
+  const recordFailure = async item => {
+    if (!item || !UUID.test(String(item.id || "")) || !UUID.test(String(item.report_id || ""))) return;
+    try {
+      await sql`
+        INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+        SELECT evidence.report_id, 'system', 'evidence_retention_attempt_failed',
+          'Retention deletion attempt failed for evidence ' || evidence.id::text || '.'
+        FROM public.evidence_files AS evidence
+        WHERE evidence.id = ${item.id} AND evidence.report_id = ${item.report_id}
+      `;
+    } catch { /* best effort; the next pass still retries if the audit store is unavailable */ }
+  };
+
 
   await processWithConcurrency(candidates || [], async item => {
     result.examined += 1;
