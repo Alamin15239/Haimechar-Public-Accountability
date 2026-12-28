@@ -24,12 +24,13 @@ test("private evidence gateway requests reject redirects", async () => {
   });
 
   assert.equal(response.status, 204);
-  assert.equal(requestedUrl, "https://gateway.example.test/// /upload".replace("/// /", "/"));
+  assert.equal(requestedUrl, "https://gateway.example.test/upload");
   assert.equal(requestedOptions.method, "POST");
   assert.equal(requestedOptions.redirect, "error");
   assert.ok(requestedOptions.signal instanceof AbortSignal);
 });
 
-test("gateway request helper requires a configured URL", () => {
-  assert.throws(() => createGatewayRequest({ gatewayUrl: "" }), /URL is required/);
+test("missing gateway configuration fails when a request is attempted", async () => {
+  const gatewayRequest = createGatewayRequest({ gatewayUrl: () => undefined });
+  await assert.rejects(gatewayRequest("/upload"), /URL is required/);
 });
