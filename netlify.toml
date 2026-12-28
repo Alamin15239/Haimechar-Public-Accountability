@@ -1,0 +1,57 @@
+[build]
+  command = "node scripts/build-netlify-site.js"
+  publish = "dist/netlify-site"
+  functions = "dist/netlify-functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# This shared config selects an isolated build by Netlify's immutable SITE_ID.
+# Unknown sites fail closed in the build script.
+[[redirects]]
+  from = "/api/public-reports"
+  to = "/.netlify/functions/public-reports"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/health"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/auth/login"
+  to = "/.netlify/functions/auth-login"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/auth/session"
+  to = "/.netlify/functions/auth-session"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/auth/logout"
+  to = "/.netlify/functions/auth-logout"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/reports"
+  to = "/.netlify/functions/reports"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/report-detail"
+  to = "/.netlify/functions/report-detail"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/report-update"
+  to = "/.netlify/functions/report-update"
+  status = 200
+  force = true
