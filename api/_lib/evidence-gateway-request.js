@@ -14,7 +14,7 @@ function createGatewayRequest({
     if (typeof configuredUrl !== "string" || !configuredUrl.trim()) {
       throw new TypeError("Evidence gateway URL is required");
     }
-    const base = configuredUrl.replace(/\\/+$/, "");
+    const base = configuredUrl.replace(/\/+$/, "");
     return fetchImpl(base + path, {
       ...options,
       redirect: "error",
