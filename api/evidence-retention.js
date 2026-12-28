@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { deleteExpiredEvidence } = require("./_lib/evidence-retention");
+const { deleteQuarantineCopy } = require("./_lib/evidence-quarantine-cleanup");
 
 function constantTimeEqual(left, right) {
   if (typeof left !== "string" || typeof right !== "string") return false;
@@ -35,15 +36,27 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const result = await deleteExpiredEvidence({
-      sql: neon(process.env.DATABASE_URL),
+    const sql = neon(process.env.DATABASE_URL);
+    const gateway = {
+      sql,
       gatewayUrl: process.env.R2_UPLOAD_GATEWAY_URL,
       gatewaySecret: process.env.R2_UPLOAD_GATEWAY_SECRET
-    });
-    return res.status(result.failed ? 207 : 200).json({
-      ok: result.failed === 0,
+    };
+    let quarantineCleanup = { examined: 0, cleaned: 0, skipped: 0, failed: 0 };
+    try {
+      quarantineCleanup = await deleteQuarantineCopy(gateway);
+    } catch (cleanupError) {
+      quarantineCleanup.failed = 1;
+      console.error("Evidence quarantine cleanup task failed:", cleanupError?.message || "unknown error");
+    }
+
+    const retention = await deleteExpiredEvidence(gateway);
+    const failed = quarantineCleanup.failed + retention.failed;
+    return res.status(failed ? 207 : 200).json({
+      ok: failed === 0,
       policyDays: 90,
-      ...result
+      quarantineCleanup,
+      retention
     });
   } catch (error) {
     console.error("Evidence retention task failed:", error?.message || "unknown error");
