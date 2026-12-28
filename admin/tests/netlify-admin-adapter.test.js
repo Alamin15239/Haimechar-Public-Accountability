@@ -40,3 +40,17 @@ test("handler without an explicit response returns 204", async () => {
   assert.equal(response.statusCode, 204);
   assert.equal(response.body, "");
 });
+
+test("malformed request returns 400 while handler failures return generic 500", async () => {
+  const handler = createAdapter(async () => { throw new Error("private internal failure"); });
+  const malformed = await handler({
+    httpMethod: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{"
+  });
+  const failed = await handler({ httpMethod: "GET", headers: {} });
+  assert.equal(malformed.statusCode, 400);
+  assert.deepEqual(JSON.parse(malformed.body), { error: "Invalid request" });
+  assert.equal(failed.statusCode, 500);
+  assert.deepEqual(JSON.parse(failed.body), { error: "Request could not be completed" });
+});
