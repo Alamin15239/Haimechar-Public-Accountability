@@ -18,13 +18,12 @@ function bearerToken(req) {
   return header.slice(7);
 }
 
-async function gatewayRequest(path, options) {
-  const base = process.env.R2_UPLOAD_GATEWAY_URL.replace(/\/+$/, "");
-  return fetch(base + path, {
-    ...options,
-    signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
-  });
-}
+const { createGatewayRequest } = require("./_lib/evidence-gateway-request");
+
+const gatewayRequest = createGatewayRequest({
+  gatewayUrl: () => process.env.R2_UPLOAD_GATEWAY_URL,
+  timeoutMs: GATEWAY_TIMEOUT_MS
+});
 
 async function scanEvidence(inspected) {
   return scanWithBouncer({
