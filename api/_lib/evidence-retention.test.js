@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   RETENTION_DAYS,
   BATCH_SIZE,
+  CONCURRENCY,
   isEvidenceStorageKey,
   isEvidenceStorageKeyForId,
   isRetentionExpired,
@@ -36,6 +37,7 @@ function makeSql(row, events = []) {
 test("retention policy is fixed at 90 days with bounded batches", () => {
   assert.equal(RETENTION_DAYS, 90);
   assert.equal(BATCH_SIZE, 25);
+  assert.equal(CONCURRENCY, 5);
 });
 
 test("evidence expires at or before 90 days from upload", () => {
@@ -163,4 +165,40 @@ test("gateway deletion with a successful HTTP status but invalid JSON is not acc
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
   assert.equal(sql.calls(), 1);
+});
+
+
+test("retention processes records with bounded concurrency of five", async () => {
+  const rows = Array.from({ length: 11 }, (_, index) => {
+    const id = "6d9a8f7e-6b5c-4d3e-8f2a-" + String(index + 1).padStart(12, "0");
+    return {
+      id,
+      report_id: REPORT_ID,
+      storage_key: "evidence/" + id,
+      uploaded_at: new Date(Date.now() - 91 * DAY)
+    };
+  });
+  let sqlCalls = 0;
+  const sql = async () => {
+    sqlCalls += 1;
+    return sqlCalls === 1 ? rows : [{ report_id: REPORT_ID }];
+  };
+  let active = 0;
+  let maximum = 0;
+  const result = await deleteExpiredEvidence({
+    sql,
+    gatewayUrl: "https://gateway.example",
+    gatewaySecret: SECRET,
+    fetchImpl: async () => {
+      active += 1;
+      maximum = Math.max(maximum, active);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      active -= 1;
+      return Response.json({ ok: true }, { status: 200 });
+    }
+  });
+  assert.deepEqual(result, { examined: 11, deleted: 11, failed: 0 });
+  assert.ok(maximum > 1);
+  assert.ok(maximum <= 5);
+  assert.equal(sqlCalls, 12);
 });
