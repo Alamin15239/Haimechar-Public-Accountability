@@ -27,6 +27,13 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
   const candidates = await sql`
     SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.scan_status
     FROM public.evidence_files AS evidence
+    LEFT JOIN LATERAL (
+      SELECT max(event.created_at) AS last_attempt_at
+      FROM public.report_events AS event
+      WHERE event.report_id = evidence.report_id
+        AND event.event_type = 'evidence_quarantine_cleanup_attempt_failed'
+        AND event.note = 'Quarantine cleanup attempt failed for evidence ' || evidence.id::text || '.'
+    ) AS attempts ON TRUE
     WHERE evidence.scan_status = 'clean'
       AND evidence.storage_key = 'evidence/' || evidence.id::text
       AND NOT EXISTS (
@@ -36,7 +43,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
           AND event.event_type = ${CLEANUP_EVENT}
           AND event.note = 'Quarantine copy cleanup confirmed for evidence ' || evidence.id::text || '.'
       )
-    ORDER BY evidence.uploaded_at ASC, evidence.id ASC
+    ORDER BY attempts.last_attempt_at ASC NULLS FIRST, evidence.uploaded_at ASC, evidence.id ASC
     LIMIT ${BATCH_SIZE}
   `;
 
@@ -46,6 +53,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
   await processWithConcurrency(candidates || [], async item => {
     result.examined += 1;
     if (!isCleanEvidenceRecord(item)) {
+      await recordFailure(item);
       result.failed += 1;
       return;
     }
@@ -65,6 +73,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
       let payload;
       try { payload = await response.json(); } catch { payload = null; }
       if (!response.ok || !payload || payload.ok !== true) {
+        await recordFailure(item);
         result.failed += 1;
         return;
       }
@@ -92,6 +101,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
       if (marked && marked.length === 1) result.cleaned += 1;
       else result.skipped += 1;
     } catch {
+      await recordFailure(item);
       result.failed += 1;
     }
   });
