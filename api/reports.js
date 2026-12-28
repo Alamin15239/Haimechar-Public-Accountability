@@ -24,7 +24,8 @@ module.exports = async function handler(req, res) {
   if (!intakeConfigured()) {
     return res.status(503).json({ error: "Private report intake is not enabled yet." });
   }
-  const allowedOrigin = process.env.PUBLIC_ORIGIN || "https://haimechar-public-accountability.vercel.app";\n  if (req.headers.origin !== allowedOrigin) {
+  const allowedOrigin = process.env.PUBLIC_ORIGIN || "https://haimechar-public-accountability.vercel.app";
+  if (req.headers.origin !== allowedOrigin) {
     return res.status(403).json({ error: "Request origin not allowed" });
   }
   if (typeof req.headers["content-type"] !== "string"
