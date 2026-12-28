@@ -32,5 +32,5 @@ test("private evidence gateway requests reject redirects", async () => {
 
 test("missing gateway configuration fails when a request is attempted", async () => {
   const gatewayRequest = createGatewayRequest({ gatewayUrl: () => undefined });
-  await assert.rejects(gatewayRequest("/upload"), /URL is required/);
+  assert.throws(() => gatewayRequest("/upload"), /URL is required/);
 });
