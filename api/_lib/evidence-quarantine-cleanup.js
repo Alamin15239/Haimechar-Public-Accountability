@@ -1,0 +1,100 @@
+const BATCH_SIZE = 50;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CLEANUP_EVENT = "evidence_quarantine_cleanup_succeeded";
+
+function isCleanEvidenceRecord(item) {
+  return Boolean(item)
+    && UUID.test(String(item.id || ""))
+    && UUID.test(String(item.report_id || ""))
+    && item.scan_status === "clean"
+    && item.storage_key === "evidence/" + item.id;
+}
+
+async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl = fetch }) {
+  if (typeof sql !== "function") throw new TypeError("Database client is required");
+  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
+      || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
+    throw new Error("Private evidence gateway is not configured");
+  }
+
+  const candidates = await sql`
+    SELECT evidence.id, evidence.report_id, evidence.storage_key, evidence.scan_status
+    FROM public.evidence_files AS evidence
+    WHERE evidence.scan_status = 'clean'
+      AND evidence.storage_key = 'evidence/' || evidence.id::text
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.report_events AS event
+        WHERE event.report_id = evidence.report_id
+          AND event.event_type = ${CLEANUP_EVENT}
+          AND event.note = 'Quarantine copy cleanup confirmed for evidence ' || evidence.id::text || '.'
+      )
+    ORDER BY evidence.uploaded_at ASC, evidence.id ASC
+    LIMIT ${BATCH_SIZE}
+  `;
+
+  const result = { examined: 0, cleaned: 0, skipped: 0, failed: 0 };
+  const base = gatewayUrl.replace(/\\/+$/, "");
+
+  for (const item of candidates || []) {
+    result.examined += 1;
+    if (!isCleanEvidenceRecord(item)) {
+      result.failed += 1;
+      continue;
+    }
+
+    try {
+      const response = await fetchImpl(base + "/delete", {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer " + gatewaySecret,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ objectKey: "quarantine/" + item.id }),
+        signal: AbortSignal.timeout(15000),
+        cache: "no-store",
+        redirect: "error"
+      });
+      let payload;
+      try { payload = await response.json(); } catch { payload = null; }
+      if (!response.ok || !payload || payload.ok !== true) {
+        result.failed += 1;
+        continue;
+      }
+
+      // The durable audit marker removes this row from subsequent retry batches.
+      // If this write fails, the next scheduled run safely repeats the idempotent R2 delete.
+      const marked = await sql`
+        INSERT INTO public.report_events (report_id, actor_id, event_type, note)
+        SELECT evidence.report_id, 'system', ${CLEANUP_EVENT},
+          'Quarantine copy cleanup confirmed for evidence ' || evidence.id::text || '.'
+        FROM public.evidence_files AS evidence
+        WHERE evidence.id = ${item.id}
+          AND evidence.report_id = ${item.report_id}
+          AND evidence.storage_key = ${item.storage_key}
+          AND evidence.scan_status = 'clean'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM public.report_events AS event
+            WHERE event.report_id = evidence.report_id
+              AND event.event_type = ${CLEANUP_EVENT}
+              AND event.note = 'Quarantine copy cleanup confirmed for evidence ' || evidence.id::text || '.'
+          )
+        RETURNING id
+      `;
+      if (marked && marked.length === 1) result.cleaned += 1;
+      else result.skipped += 1;
+    } catch {
+      result.failed += 1;
+    }
+  }
+
+  return result;
+}
+
+module.exports = {
+  BATCH_SIZE,
+  CLEANUP_EVENT,
+  isCleanEvidenceRecord,
+  deleteQuarantineCopy
+};
