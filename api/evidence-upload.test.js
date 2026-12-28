@@ -226,3 +226,19 @@ test("origin and method checks reject requests before reserving an upload slot",
   assert.equal(h.sql.calls.length, 0);
   assert.equal(h.calls.length, 0);
 });
+
+
+test("clean evidence remains available when redundant quarantine cleanup cannot be confirmed", async () => {
+  const h = makeHarness({
+    deleteResponse: Response.json({ ok: false }, { status: 503 })
+  });
+  const res = makeResponse();
+  await h.handler(makeRequest(), res);
+
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.body.scanStatus, "clean");
+  assert.deepEqual(h.calls.map(call => call.path), ["/upload", "/promote", "/delete"]);
+  assert.equal(h.sql.calls.length, 2);
+  assert.ok(h.logs.some(entry => String(entry[0]).includes("Promoted evidence quarantine cleanup failed")));
+  assert.equal(h.released(), 0);
+});
