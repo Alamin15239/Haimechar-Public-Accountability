@@ -21,7 +21,7 @@ function bearerToken(req) {
 const { createGatewayRequest } = require("./_lib/evidence-gateway-request");
 
 const gatewayRequest = createGatewayRequest({
-  gatewayUrl: process.env.R2_UPLOAD_GATEWAY_URL,
+  gatewayUrl: () => process.env.R2_UPLOAD_GATEWAY_URL,
   timeoutMs: GATEWAY_TIMEOUT_MS
 });
 
