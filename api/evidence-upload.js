@@ -95,7 +95,7 @@ function createEvidenceUploadHandler(dependencies = {}) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (req.headers.origin !== PUBLIC_ORIGIN) {
+  if (req.headers.origin !== (env.PUBLIC_ORIGIN || PUBLIC_ORIGIN)) {
     return res.status(403).json({ error: "Request origin not allowed" });
   }
   if (!gatewayConfig()) {

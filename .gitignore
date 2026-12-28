@@ -1,0 +1,8 @@
+# Generated Cloudflare static bundles and local Wrangler state
+dist/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example

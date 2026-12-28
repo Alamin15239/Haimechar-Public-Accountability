@@ -1,0 +1,28 @@
+name = "haimechar-private-admin"
+main = "worker.js"
+compatibility_date = "2026-12-28"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../../dist/cloudflare-admin"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = true
+
+[vars]
+ADMIN_ORIGIN = "https://haimechar-private-admin.haimechar.workers.dev"
+CF_ACCESS_TEAM_DOMAIN = "nameless-sun-9fba.cloudflareaccess.com"
+CF_ACCESS_AUD = "276617d46000beafded7c6fce2ecb5a81c9ed0da4f778bdbbc69a3e1ad948823"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
