@@ -116,6 +116,27 @@ test("expired evidence deletes both namespaces before metadata and audit", async
   assert.match(sql.queries[0], /scan_claimed_at IS NULL/);
 });
 
+
+test("retention skips a row claimed by a concurrent rescan after candidate selection", async () => {
+  let calls = 0;
+  let gatewayCalls = 0;
+  const sql = async () => {
+    calls += 1;
+    if (calls === 1) return [candidate()];
+    if (calls === 2) return [];
+    return [];
+  };
+  const result = await deleteExpiredEvidence({
+    sql,
+    gatewayUrl: "https://gateway.example",
+    gatewaySecret: SECRET,
+    fetchImpl: async () => { gatewayCalls += 1; return Response.json({ ok: true }); }
+  });
+  assert.deepEqual(result, { examined: 1, deleted: 0, failed: 0 });
+  assert.equal(calls, 2);
+  assert.equal(gatewayCalls, 0);
+});
+
 test("already-missing objects are accepted as idempotent deletion success", async () => {
   const sql = makeSql(candidate("quarantine/" + ID));
   let count = 0;
