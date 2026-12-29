@@ -70,6 +70,9 @@ test("rejects missing or weak cron secret and incomplete private storage configu
     { ...ENV, CRON_SECRET: "" },
     { ...ENV, CRON_SECRET: "short" },
     { ...ENV, R2_UPLOAD_GATEWAY_URL: "http://gateway.example.test" },
+    { ...ENV, R2_UPLOAD_GATEWAY_URL: "https://user:pass@gateway.example.test" },
+    { ...ENV, R2_UPLOAD_GATEWAY_URL: "https://gateway.example.test?token=unsafe" },
+    { ...ENV, R2_UPLOAD_GATEWAY_URL: "https://gateway.example.test#fragment" },
     { ...ENV, R2_UPLOAD_GATEWAY_SECRET: "short" },
     { ...ENV, DATABASE_URL: "" }
   ]) {
