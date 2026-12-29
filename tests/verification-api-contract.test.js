@@ -15,7 +15,7 @@ const adminUi = read("admin/admin.js");
 
 test("verification endpoint requires configured administrator authentication for both methods", () => {
   assert.match(endpoint, /if \(!config\(\)\) return res\.status\(503\)/);
-  assert.match(endpoint, /const actor = requireAdmin\(req, res\);\s*if \(!actor\) return;/);
+  assert.match(endpoint, /const actor = await requireAdmin\(req, res\);\s*if \(!actor\) return;/);
   assert.match(endpoint, /\[\"GET\", \"POST\"\]/);
 });
 
