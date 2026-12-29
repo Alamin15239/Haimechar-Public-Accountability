@@ -90,3 +90,10 @@ test("verification findings pass through trusted persistence preparation before 
   assert.match(endpoint, /source_label,source_url,related_report_id/);
   assert.match(endpoint, /FROM current_evidence current/);
 });
+
+test("duplicate-evidence scope matches the exact 50 evidence IDs authorized for persistence", () => {
+  const duplicateQuery = endpoint.slice(endpoint.indexOf("WITH current_evidence"), endpoint.indexOf("const similarReports"));
+  assert.match(duplicateQuery, /WHERE report_id=\$\{reportId\}[\s\S]*?ORDER BY uploaded_at DESC, id DESC LIMIT 50/);
+  assert.doesNotMatch(duplicateQuery, /WHERE report_id=\$\{reportId\} AND sha256_hex IS NOT NULL/);
+  assert.match(duplicateQuery, /current\.sha256_hex IS NOT NULL/);
+});
