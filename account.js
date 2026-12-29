@@ -30,14 +30,14 @@ $("#register-form").addEventListener("submit",async event=>{
   const result=await api("/api/citizen/register",{method:"POST",body:JSON.stringify({name:$("#register-name").value,email:$("#register-email").value,password:$("#register-password").value})});
   $("#register-password").value="";$("#recovery-codes").textContent=result.recoveryCodes.join("\n");$("#recovery-panel").hidden=false;
   $("#register-form").hidden=true;document.querySelectorAll("[data-tab]").forEach(item=>item.disabled=true);
-  showDashboard(result.citizen);
+  window.pendingCitizen=result.citizen;
  }catch(error){setStatus("#register-status",error.message);}finally{button.disabled=false;}
 });
 $("#copy-recovery").addEventListener("click",async()=>{
  try{await navigator.clipboard.writeText($("#recovery-codes").textContent);setStatus("#recovery-status","Copied. Store the codes in a private place.");}
  catch{setStatus("#recovery-status","Copy is unavailable. Select and copy the codes manually.");}
 });
-$("#saved-recovery").addEventListener("click",()=>{$("#recovery-panel").hidden=true;document.querySelectorAll("[data-tab]").forEach(item=>item.disabled=false);});
+$("#saved-recovery").addEventListener("click",()=>{$("#recovery-panel").hidden=true;document.querySelectorAll("[data-tab]").forEach(item=>item.disabled=false);if(window.pendingCitizen){showDashboard(window.pendingCitizen);window.pendingCitizen=null;}});
 $("#reset-form").addEventListener("submit",async event=>{
  event.preventDefault();const button=event.submitter;button.disabled=true;setStatus("#reset-status","");
  try{const result=await api("/api/citizen/reset-password",{method:"POST",body:JSON.stringify({email:$("#reset-email").value,recoveryCode:$("#recovery-code").value,newPassword:$("#new-password").value})});setStatus("#reset-status",result.message);$("#new-password").value="";$("#recovery-code").value="";}
