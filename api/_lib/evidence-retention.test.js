@@ -66,6 +66,25 @@ test("only UUID-backed quarantine and clean evidence keys are accepted", () => {
   assert.equal(isEvidenceStorageKeyForId("evidence/" + REPORT_ID, ID), false);
 });
 
+test("rejects gateway URLs containing credentials, query strings or fragments before database access", async () => {
+  for (const gatewayUrl of [
+    "http://gateway.example",
+    "https://user:pass@gateway.example",
+    "https://gateway.example?token=unsafe",
+    "https://gateway.example#fragment"
+  ]) {
+    let databaseCalls = 0;
+    let networkCalls = 0;
+    const sql = async () => { databaseCalls += 1; return []; };
+    await assert.rejects(deleteExpiredEvidence({
+      sql, gatewayUrl, gatewaySecret: SECRET,
+      fetchImpl: async () => { networkCalls += 1; return Response.json({ ok: true }); }
+    }), /gateway is not configured/);
+    assert.equal(databaseCalls, 0);
+    assert.equal(networkCalls, 0);
+  }
+});
+
 test("expired evidence deletes both namespaces before metadata and audit", async () => {
   const events = [];
   const sql = makeSql(candidate(), events);
