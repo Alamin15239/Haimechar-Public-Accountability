@@ -2,6 +2,8 @@
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_FINDINGS = 200;
+const MAX_EVIDENCE_IDS = 50;
+const MAX_RELATED_REPORT_IDS = 200;
 const FINDING_TYPES = new Set([
   "text_inconsistency", "date_mismatch", "location_unverified", "exact_duplicate",
   "near_duplicate", "ocr_observation", "face_presence", "image_integrity_signal",
@@ -35,19 +37,32 @@ function boundedText(value, field, max, required = false) {
 function validateSourceUrl(value) {
   if (value == null) return null;
   if (typeof value !== "string" || value.length > 2048) {
-    throw new TypeError("source_url must be a valid HTTPS URL");
+    throw new TypeError("source_url must be a valid public HTTPS URL");
   }
   let parsed;
-  try { parsed = new URL(value); } catch { throw new TypeError("source_url must be a valid HTTPS URL"); }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
-    throw new TypeError("source_url must be a credential-free HTTPS URL");
+  try { parsed = new URL(value); } catch { throw new TypeError("source_url must be a valid public HTTPS URL"); }
+  const hostname = parsed.hostname.toLowerCase();
+  const blockedSuffixes = [".localhost", ".local", ".internal", ".test", ".onion"];
+  const ipLiteral = hostname.startsWith("[") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password
+      || (parsed.port && parsed.port !== "443") || ipLiteral || !hostname.includes(".")
+      || blockedSuffixes.some((suffix) => hostname.endsWith(suffix))
+      || parsed.search || parsed.hash) {
+    throw new TypeError("source_url must use a public DNS hostname over standard HTTPS without credentials, query, or fragment");
   }
   return value;
 }
 
-// Pure preparation only: no SQL execution, database access, or persistence side effects.
-function prepareEvidenceFindingRows({ runId, batch, trustedReportId, allowedEvidenceIds }) {
+// Pure preparation only. trustedRunId and trustedReportId must come from the
+// caller's authenticated database read, not from adapter-controlled batch data.
+function prepareEvidenceFindingRows({
+  runId, trustedRunId, batch, trustedReportId, allowedEvidenceIds, allowedRelatedReportIds = []
+}) {
   const safeRunId = requireUuid(runId, "runId");
+  const safeTrustedRunId = requireUuid(trustedRunId, "trustedRunId");
+  if (safeRunId !== safeTrustedRunId) {
+    throw new RangeError("runId does not match the trusted verification run");
+  }
   if (!batch || typeof batch !== "object" || Array.isArray(batch)
       || batch.reviewOnly !== true || !Array.isArray(batch.findings)) {
     throw new TypeError("A review-only adapter batch is required");
@@ -62,13 +77,24 @@ function prepareEvidenceFindingRows({ runId, batch, trustedReportId, allowedEvid
   const reportId = requireUuid(batch.report_id, "report_id");
   const trustedId = requireUuid(trustedReportId, "trustedReportId");
   if (reportId !== trustedId) throw new RangeError("Batch report_id does not match the trusted report");
-  if (!Array.isArray(allowedEvidenceIds) || allowedEvidenceIds.length < 1
-      || allowedEvidenceIds.length > 50) {
-    throw new RangeError("allowedEvidenceIds must contain between 1 and 50 IDs");
+
+  if (!Array.isArray(allowedEvidenceIds) || allowedEvidenceIds.length > MAX_EVIDENCE_IDS) {
+    throw new RangeError("allowedEvidenceIds must contain between 0 and 50 IDs");
   }
   const allowed = new Set(allowedEvidenceIds.map((id) => requireUuid(id, "allowed evidence ID")));
   if (allowed.size !== allowedEvidenceIds.length) {
     throw new TypeError("allowedEvidenceIds must be unique");
+  }
+  if (!Array.isArray(allowedRelatedReportIds)
+      || allowedRelatedReportIds.length > MAX_RELATED_REPORT_IDS) {
+    throw new RangeError("allowedRelatedReportIds must contain between 0 and 200 IDs");
+  }
+  const allowedRelated = new Set(
+    allowedRelatedReportIds.map((id) => requireUuid(id, "allowed related report ID"))
+  );
+  if (allowedRelated.size !== allowedRelatedReportIds.length
+      || allowedRelated.has(reportId)) {
+    throw new TypeError("allowedRelatedReportIds must be unique and exclude the current report");
   }
   if (batch.findings.length > MAX_FINDINGS) {
     throw new RangeError("Too many findings in persistence batch");
@@ -84,8 +110,9 @@ function prepareEvidenceFindingRows({ runId, batch, trustedReportId, allowedEvid
     if (finding.report_id !== reportId) {
       throw new TypeError("Finding report_id does not match the batch report");
     }
-    const evidenceId = requireUuid(finding.evidence_id, "evidence_id");
-    if (!allowed.has(evidenceId)) {
+    const evidenceId = finding.evidence_id == null
+      ? null : requireUuid(finding.evidence_id, "evidence_id");
+    if (evidenceId !== null && !allowed.has(evidenceId)) {
       throw new RangeError("Finding evidence_id is outside the trusted report evidence set");
     }
     if (!FINDING_TYPES.has(finding.finding_type)) {
@@ -95,12 +122,17 @@ function prepareEvidenceFindingRows({ runId, batch, trustedReportId, allowedEvid
     if (!["info", "low", "medium", "high"].includes(severity)) {
       throw new TypeError("Unsupported finding severity");
     }
-    let confidence = finding.confidence == null ? null : Number(finding.confidence);
-    if (confidence !== null && (!Number.isFinite(confidence) || confidence < 0 || confidence > 1)) {
-      throw new TypeError("confidence must be between 0 and 1");
+    const confidence = finding.confidence == null ? null : finding.confidence;
+    if (confidence !== null
+        && (typeof confidence !== "number" || !Number.isFinite(confidence)
+          || confidence < 0 || confidence > 1)) {
+      throw new TypeError("confidence must be a number between 0 and 1");
     }
     const relatedReportId = finding.related_report_id == null
       ? null : requireUuid(finding.related_report_id, "related_report_id");
+    if (relatedReportId !== null && !allowedRelated.has(relatedReportId)) {
+      throw new RangeError("related_report_id is outside the trusted related-report set");
+    }
 
     return Object.freeze({
       run_id: safeRunId,
@@ -124,4 +156,6 @@ function prepareEvidenceFindingRows({ runId, batch, trustedReportId, allowedEvid
   });
 }
 
-module.exports = { FINDING_TYPES, MAX_FINDINGS, prepareEvidenceFindingRows };
+module.exports = {
+  FINDING_TYPES, MAX_FINDINGS, prepareEvidenceFindingRows
+};
