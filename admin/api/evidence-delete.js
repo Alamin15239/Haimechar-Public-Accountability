@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
+const { deleteEvidenceObjects } = require("./_lib/evidence-object-deletion");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STORAGE_KEY = /^(?:quarantine|evidence)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -46,22 +47,7 @@ module.exports = async function handler(req, res) {
       return res.status(409).json({ error: "Evidence storage reference is invalid; deletion was stopped" });
     }
 
-    const response = await fetch(gatewayUrl.replace(/\/+$/, "") + "/delete", {
-      method: "DELETE",
-      headers: {
-        Authorization: "Bearer " + gatewaySecret,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ objectKey: evidence.storage_key }),
-      signal: AbortSignal.timeout(15000),
-      cache: "no-store",
-      redirect: "error"
-    });
-    let payload;
-    try { payload = await response.json(); } catch { payload = null; }
-    if (!response.ok || !payload || payload.ok !== true) {
-      return res.status(503).json({ error: "Evidence object deletion was not confirmed; metadata was retained" });
-    }
+    await deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId: id });
 
     const removed = await sql`
       WITH deleted_evidence AS (
