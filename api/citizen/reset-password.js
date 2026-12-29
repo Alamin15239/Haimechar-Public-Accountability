@@ -35,7 +35,11 @@ module.exports=async function(req,res){
     UPDATE public.citizen_accounts SET password_hash=${encoded},updated_at=now()
     WHERE id=(SELECT citizen_id FROM consumed) AND status='active' RETURNING id
    ), revoked AS (
-    UPDATE public.citizen_sessions SET revoked_at=now() WHERE citizen_id=(SELECT id FROM changed) AND revoked_at IS NULL RETURNING session_hash
+    UPDATE public.citizen_sessions SET revoked_at=now()
+    WHERE citizen_id=(SELECT id FROM changed) AND revoked_at IS NULL RETURNING session_hash
+   ), codes AS (
+    UPDATE public.citizen_recovery_codes SET used_at=COALESCE(used_at,now())
+    WHERE citizen_id=(SELECT id FROM changed) RETURNING code_hash
    ) SELECT id FROM changed`;
   }else{
    const codeHash=hashSecret(code);
@@ -48,9 +52,8 @@ module.exports=async function(req,res){
     UPDATE public.citizen_accounts SET password_hash=${encoded},updated_at=now()
     WHERE id=(SELECT citizen_id FROM consumed) RETURNING id
    ), revoked AS (
-    UPDATE public.citizen_sessions SET revoked_at=now() WHERE citizen_id=(SELECT id FROM changed) AND revoked_at IS NULL RETURNING session_hash
-   ), codes AS (
-    UPDATE public.citizen_recovery_codes SET used_at=COALESCE(used_at,now()) WHERE citizen_id=(SELECT id FROM changed) RETURNING code_hash
+    UPDATE public.citizen_sessions SET revoked_at=now()
+    WHERE citizen_id=(SELECT id FROM changed) AND revoked_at IS NULL RETURNING session_hash
    ) SELECT id FROM changed`;
   }
   clearCookie(res);
