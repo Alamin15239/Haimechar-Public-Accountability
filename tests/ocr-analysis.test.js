@@ -30,8 +30,8 @@ test("low-confidence OCR is a review lead, not an authenticity verdict", () => {
   const finding = buildOcrObservation({ text: "সনদ", language: "bn", confidence: 0.4 });
   assert.equal(finding.finding_type, "ocr_observation");
   assert.equal(finding.severity, "low");
-  assert.match(finding.details, /does not establish/i) === false;
   assert.match(finding.details, /original evidence/);
+  assert.doesNotMatch(finding.details, /false complaint|verified as authentic/i);
 });
 
 test("empty OCR result requests manual review", () => {
