@@ -43,7 +43,7 @@ function makeHarness(options = {}) {
       if (options.retentionError) throw options.retentionError;
       return options.retentionResult || { examined: 1, deleted: 1, failed: 0 };
     },
-    logger: { error: (...args) => logs.push(args) }
+    logger: { info: (...args) => logs.push(["info", ...args]), error: (...args) => logs.push(["error", ...args]) }
   });
   return { handler, events, logs };
 }
@@ -98,6 +98,14 @@ test("runs quarantine retry before 90-day retention and reports both results", a
   });
   assert.equal(res.headers["Cache-Control"], "no-store, max-age=0");
   assert.equal(res.headers["X-Content-Type-Options"], "nosniff");
+  assert.equal(h.logs.filter(entry => entry[0] === "error").length, 1);
+  assert.equal(h.logs[0][0], "info");
+  const summary = JSON.parse(h.logs[0][2]);
+  assert.equal(summary.event, "evidence_retention_completed");
+  assert.equal(summary.policyDays, 90);
+  assert.deepEqual(summary.retention, { examined: 1, deleted: 1, failed: 0 });
+  assert.equal(summary.failed, 0);
+  assert.equal(typeof summary.durationMs, "number");
 });
 
 test("quarantine cleanup failure does not prevent independent retention cleanup", async () => {
@@ -119,4 +127,7 @@ test("retention database failure returns generic 503 without leaking internals",
   assert.equal(res.statusCode, 503);
   assert.deepEqual(res.body, { error: "Evidence retention task could not complete" });
   assert.equal(JSON.stringify(res.body).includes("private database detail"), false);
+  assert.equal(h.logs.length, 1);
+  assert.equal(h.logs[0][0], "error");
+  assert.equal(JSON.stringify(h.logs).includes("private database detail"), false);
 });
