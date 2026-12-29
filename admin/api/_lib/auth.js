@@ -41,7 +41,7 @@ function verify(token) {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString());
     if (
       !data
-      || data.email !== process.env.ADMIN_EMAIL
+      || data.email !== process.env.ADMIN_EMAIL.toLowerCase()
       || !Number.isSafeInteger(data.exp)
       || data.exp <= Date.now()
       || typeof data.nonce !== "string"
