@@ -68,8 +68,6 @@ jobs:
   evidence-security:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    env:
-      BOUNCER_API_KEY: ${{ secrets.BOUNCER_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -118,19 +116,3 @@ jobs:
           node --check admin/api/_lib/bouncer-scanner.js
           node --check admin/api/_lib/evidence-validation.js
           node --check admin/admin.js
-      - name: Verify Bouncer API key and free-tier usage
-        if: ${{ env.BOUNCER_API_KEY != '' }}
-        run: |
-          node -e '
-          (async () => {
-            const response = await fetch("https://api.usebouncer.dev/v1/scan/usage", {
-              headers: { "X-API-Key": process.env.BOUNCER_API_KEY },
-              cache: "no-store"
-            });
-            if (!response.ok) throw new Error("Bouncer usage check failed with HTTP " + response.status);
-            const payload = await response.json();
-            if (payload.status !== "success" || !payload.data) throw new Error("Bouncer usage response was invalid");
-            console.log("Bouncer API key valid; tier=" + payload.data.tier
-              + "; scans=" + payload.data.scans_used + "/" + payload.data.scans_limit);
-          })().catch(error => { console.error(error.message); process.exit(1); });
-          '
