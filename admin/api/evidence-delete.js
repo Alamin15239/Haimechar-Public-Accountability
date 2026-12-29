@@ -43,7 +43,8 @@ module.exports = async function handler(req, res) {
     `;
     if (!rows || rows.length !== 1) return res.status(404).json({ error: "Evidence was not found" });
     const evidence = rows[0];
-    if (!STORAGE_KEY.test(String(evidence.storage_key || ""))) {
+    if (!STORAGE_KEY.test(String(evidence.storage_key || ""))
+        || (evidence.storage_key !== "quarantine/" + id && evidence.storage_key !== "evidence/" + id)) {
       return res.status(409).json({ error: "Evidence storage reference is invalid; deletion was stopped" });
     }
 
