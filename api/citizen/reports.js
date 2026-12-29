@@ -10,7 +10,7 @@ module.exports=async function(req,res){
    const reports=await sql`SELECT id,reference_code,category,title,description,location_text,incident_date,status,verification_status,public_summary,submitted_at,updated_at
     FROM public.reports WHERE id=${id} AND citizen_id=${citizen.id} LIMIT 1`;
    if(!reports.length)return res.status(404).json({error:"Report not found"});
-   const events=await sql`SELECT event_type,from_status,to_status,note,created_at FROM public.report_events
+   const events=await sql`SELECT event_type,from_status,to_status,created_at FROM public.report_events
     WHERE report_id=${id} ORDER BY created_at DESC LIMIT 50`;
    return res.status(200).json({report:reports[0],events});
   }
