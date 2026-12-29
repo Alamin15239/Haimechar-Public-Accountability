@@ -1,9 +1,38 @@
 const { neon } = require("@neondatabase/serverless");
-const { Readable } = require("stream");
+const crypto = require("crypto");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
 const { validateGatewayUrl } = require("./_lib/evidence-object-deletion");
 
 const MAX_BYTES = 10 * 1024 * 1024;
+
+async function readVerifiedBody(body, expectedSize, expectedHash) {
+  if (!body || typeof expectedHash !== "string" || !/^[a-f0-9]{64}$/i.test(expectedHash)) {
+    throw new Error("Evidence integrity metadata is invalid");
+  }
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      total += chunk.length;
+      if (total > expectedSize || total > MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw new Error("Evidence download exceeded its verified size");
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total !== expectedSize) throw new Error("Evidence download size did not match");
+  const bytes = Buffer.concat(chunks, total);
+  const digest = crypto.createHash("sha256").update(bytes).digest("hex");
+  if (digest !== expectedHash.toLowerCase()) throw new Error("Evidence download hash did not match");
+  return bytes;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_TYPES = new Set([
   "application/pdf",
@@ -46,7 +75,7 @@ module.exports = async function handler(req, res) {
   try {
     const sql = neon(process.env.ADMIN_DATABASE_URL);
     const rows = await sql`
-      SELECT id, report_id, storage_key, original_filename, content_type, size_bytes
+      SELECT id, report_id, storage_key, original_filename, content_type, size_bytes, sha256_hex
       FROM public.evidence_files
       WHERE id = ${id} AND scan_status = 'clean'
       LIMIT 1
@@ -94,6 +123,8 @@ module.exports = async function handler(req, res) {
       return res.status(502).json({ error: "Evidence integrity metadata did not match" });
     }
 
+    const verifiedBytes = await readVerifiedBody(upstream.body, size, evidence.sha256_hex);
+
     // Audit the authorized request before any evidence bytes are released.
     await sql`
       INSERT INTO public.report_events (report_id, actor_id, event_type, note)
@@ -123,12 +154,7 @@ module.exports = async function handler(req, res) {
       "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
     });
 
-    const stream = Readable.fromWeb(upstream.body);
-    stream.on("error", error => {
-      console.error("Private evidence stream failed:", error?.message || "unknown error");
-      res.destroy(error);
-    });
-    stream.pipe(res);
+    res.end(verifiedBytes);
   } catch (error) {
     if (upstream?.body && !res.headersSent) {
       try { await upstream.body.cancel(); } catch {}
