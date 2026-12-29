@@ -71,11 +71,15 @@ test("rejects invalid adapter payloads and excessive batch sizes", () => {
   }), /unique valid evidence IDs/);
 });
 
-test("does not allow observations to claim non-review-only status", () => {
-  assert.throws(() => collectEvidenceAdapterFindings({
+test("returns only review observations and never a report verdict", () => {
+  const result = collectEvidenceAdapterFindings({
     reportId, allowedEvidenceIds: [evidenceId],
     images: [{ evidenceId, leftHash: "0000000000000000", rightHash: "0000000000000000" }]
-  }), /review-only/);
+  });
+  assert.equal(result.reviewOnly, true);
+  assert.equal("verdict" in result, false);
+  assert.equal("decision" in result, false);
+  assert.equal(result.findings[0].finding_type, "image_similarity_observation");
 });
 
 test("rejects evidence batches larger than the configured bound", () => {
