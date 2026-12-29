@@ -19,7 +19,7 @@ module.exports=async function(req,res){
    inserted AS (INSERT INTO public.citizen_auth_attempts(fingerprint) VALUES(${fp}) RETURNING id)
    SELECT (SELECT count(*)::int FROM public.citizen_auth_attempts WHERE fingerprint=${fp} AND attempted_at>now()-interval '15 minutes') AS attempts FROM inserted`;
   if((limits[0]?.attempts||0)>8)return res.status(429).json({error:"Too many sign-in attempts. Try again later."});
-  const rows=await sql`SELECT id,email,display_name,password_hash FROM public.citizen_accounts
+  const rows=await sql`SELECT id,email,display_name,password_hash,email_verified_at FROM public.citizen_accounts
    WHERE email_normalized=${email} AND status='active' LIMIT 1`;
   if(!rows.length||!passwordMatches(password,rows[0].password_hash))return res.status(401).json({error:"Invalid email or password."});
   await sql`DELETE FROM public.citizen_auth_attempts WHERE fingerprint=${fp}`;
