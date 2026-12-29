@@ -65,6 +65,7 @@ function makeHarness(options = {}) {
   const sql = async (strings, ...values) => {
     const query = strings.join("?");
     calls.push({ query, values });
+    if (query.includes("FROM public.citizen_sessions s")) return options.citizenRows || [];
     if (query.includes("WITH inserted AS")) {
       if (options.insertError) throw options.insertError;
       if (options.replay) return [];
@@ -236,6 +237,20 @@ test("a successful anonymous submission writes report, audit event and capabilit
   assert.equal(values[14], null, "no capability hash is written when the upload gate is off");
   assert.equal(values[15], false, "the upload session insert is filtered out");
   assert.equal(values[6], null, "no name is stored for an anonymous report");
+});
+
+test("public submissions remain available with malformed or expired optional citizen cookies", async () => {
+  const malformed = makeHarness();
+  const malformedRes = await malformed.handler(makeRequest({ headers: { cookie: "__Host-haimechar_citizen=invalid" } }), makeContext());
+  assert.equal(malformedRes.statusCode, 201);
+  assert.equal(malformed.calls.some((call) => call.query && call.query.includes("citizen_sessions")), false);
+  assert.equal(malformed.calls.find((call) => call.query).values[13], null);
+
+  const expired = makeHarness({ citizenRows: [] });
+  const expiredRes = await expired.handler(makeRequest({ headers: { cookie: "__Host-haimechar_citizen=" + "a".repeat(43) } }), makeContext());
+  assert.equal(expiredRes.statusCode, 201);
+  assert.equal(expired.calls.some((call) => call.query && call.query.includes("citizen_sessions")), true);
+  assert.equal(expired.calls.find((call) => call.query && call.query.includes("INSERT INTO public.reports")).values[13], null);
 });
 
 test("contact details are only persisted with explicit consent", async () => {
