@@ -20,7 +20,7 @@ test("registration creates an account, queues verification, and sets a session c
  const auth={neon:()=>sql,normalizeEmail:x=>x.trim().toLowerCase(),validEmail:()=>true,passwordHash:()=>"salt:hash",
   createRecoveryCodes:()=>Array.from({length:8},(_,i)=>"RECOVERY-CODE-"+i),hashSecret:x=>"h:"+x,
   setCookie:(r,t)=>r.setHeader("Set-Cookie","session="+t+"; HttpOnly; Secure"),originAllowed:()=>true,PASSWORD_MIN:12,PASSWORD_MAX:256};
- const handler=load("api/citizen/register.js",{"../_lib/citizen-auth":auth,"../_lib/citizen-email":{issueAndQueue:async()=>({queued:true})}},{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:secret});
+ const handler=load("api/citizen/register.js",{"crypto":require("node:crypto"),"../_lib/citizen-auth":auth,"../_lib/citizen-email":{issueAndQueue:async()=>({queued:true})}},{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:secret});
  const response=res();await handler(req("POST",{email:" Person@Example.Test ",name:"Person",password:"long-secure-password"}),response);
  assert.equal(response.statusCode,201);assert.equal(response.body.created,true);assert.equal(response.body.verificationQueued,true);
  assert.equal(response.body.recoveryCodes.length,8);assert.match(response.headers["Set-Cookie"],/HttpOnly/);assert.equal(calls,2);
@@ -31,14 +31,14 @@ test("login authenticates and issues a session cookie",async()=>{
  const auth={neon:()=>sql,normalizeEmail:x=>x.trim().toLowerCase(),validEmail:()=>true,passwordMatches:()=>true,
   hashSecret:x=>"h:"+x,setCookie:(r,t)=>r.setHeader("Set-Cookie","session="+t+"; HttpOnly"),createSession:async()=>"S".repeat(43),
   originAllowed:()=>true,PASSWORD_MIN:12,PASSWORD_MAX:256};
- const handler=load("api/citizen/login.js",{"../_lib/citizen-auth":auth},{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:secret});
+ const handler=load("api/citizen/login.js",{"crypto":require("node:crypto"),"../_lib/citizen-auth":auth},{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:secret});
  const response=res();await handler(req("POST",{email:"person@example.test",password:"long-secure-password"}),response);
  assert.equal(response.statusCode,200);assert.equal(response.body.authenticated,true);assert.match(response.headers["Set-Cookie"],/HttpOnly/);assert.equal(calls,3);
 });
 test("logout revokes the presented session and clears the cookie",async()=>{
- let called=false;
- const sql=async(strings,...values)=>{called=true;assert.match(strings.join("?"),/UPDATE public.citizen_sessions SET revoked_at/);assert.equal(values[0],"hash:session-token");return [];};
- const auth={neon:()=>sql,readCookie:()=>"session-token",hashSecret:()=>"hash:session-token",
+ let called=false;const sessionToken="S".repeat(43);
+ const sql=async(strings,...values)=>{called=true;assert.match(strings.join("?"),/UPDATE public.citizen_sessions SET revoked_at/);assert.equal(values[0],"hash:"+sessionToken);return [];};
+ const auth={neon:()=>sql,readCookie:()=>sessionToken,hashSecret:()=>"hash:"+sessionToken,
   clearCookie:r=>r.setHeader("Set-Cookie","session=; Max-Age=0"),originAllowed:()=>true};
  const handler=load("api/citizen/logout.js",{"../_lib/citizen-auth":auth},{DATABASE_URL:"postgres://isolated.invalid/db"});
  const response=res();await handler(req("POST"),response);
