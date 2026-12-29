@@ -1,6 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
-const { deleteEvidenceObjects } = require("./_lib/evidence-object-deletion");
+const { deleteEvidenceObjects, validateGatewayUrl } = require("./_lib/evidence-object-deletion");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STORAGE_KEY = /^(?:quarantine|evidence)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -28,7 +28,7 @@ module.exports = async function handler(req, res) {
 
   const gatewayUrl = process.env.R2_UPLOAD_GATEWAY_URL;
   const gatewaySecret = process.env.R2_UPLOAD_GATEWAY_SECRET;
-  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
+  if (!validateGatewayUrl(gatewayUrl)
       || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
     return res.status(503).json({ error: "Private evidence deletion is not configured" });
   }
@@ -38,12 +38,15 @@ module.exports = async function handler(req, res) {
   try {
     sql = neon(process.env.ADMIN_DATABASE_URL);
     const rows = await sql`
-      SELECT id, report_id, storage_key
-      FROM public.evidence_files
+      UPDATE public.evidence_files
+      SET scan_claim_token = gen_random_uuid(), scan_claimed_at = now()
       WHERE id = ${id}
-      LIMIT 1
+        AND (scan_claimed_at IS NULL OR scan_claimed_at < now() - interval '5 minutes')
+      RETURNING id, report_id, storage_key, scan_claim_token
     `;
-    if (!rows || rows.length !== 1) return res.status(404).json({ error: "Evidence was not found" });
+    if (!rows || rows.length !== 1) {
+      return res.status(409).json({ error: "Evidence was not found or is currently being processed" });
+    }
     evidence = rows[0];
     if (!STORAGE_KEY.test(String(evidence.storage_key || ""))
         || (evidence.storage_key !== "quarantine/" + id && evidence.storage_key !== "evidence/" + id)) {
@@ -58,6 +61,7 @@ module.exports = async function handler(req, res) {
         WHERE id = ${evidence.id}
           AND report_id = ${evidence.report_id}
           AND storage_key = ${evidence.storage_key}
+          AND scan_claim_token = ${evidence.scan_claim_token}
         RETURNING report_id
       ),
       audit_event AS (
