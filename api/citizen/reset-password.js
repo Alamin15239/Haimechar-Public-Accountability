@@ -58,6 +58,10 @@ module.exports=async function(req,res){
    ), revoked AS (
     UPDATE public.citizen_sessions SET revoked_at=now()
     WHERE citizen_id=(SELECT id FROM changed) AND revoked_at IS NULL RETURNING session_hash
+   ), tokens AS (
+    UPDATE public.citizen_email_tokens SET consumed_at=now()
+    WHERE citizen_id=(SELECT id FROM changed) AND purpose='reset_password'
+      AND consumed_at IS NULL RETURNING id
    ) SELECT id FROM changed`;
   }
   clearCookie(res);
