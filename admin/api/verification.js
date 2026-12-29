@@ -17,8 +17,10 @@ async function runVerification(req, res, actor) {
   const reportId = String(req.body?.reportId || "");
   if (!UUID.test(reportId)) return res.status(400).json({ error: "A valid report reference is required" });
 
+  let sql;
+  let runId;
   try {
-    const sql = neon(process.env.ADMIN_DATABASE_URL);
+    sql = neon(process.env.ADMIN_DATABASE_URL);
     const reports = await sql`
       SELECT id,title,description,location_text,incident_date,submitted_at
       FROM public.reports WHERE id=${reportId} LIMIT 1
@@ -56,7 +58,7 @@ async function runVerification(req, res, actor) {
       VALUES (${reportId},'running','rules-v1',${actor.email},now())
       RETURNING id
     `;
-    const runId = runRows[0].id;
+    runId = runRows[0].id;
 
     for (const finding of findings) {
       await sql`
@@ -86,6 +88,18 @@ async function runVerification(req, res, actor) {
       decision: "human_review_required"
     });
   } catch (error) {
+    if (sql && runId) {
+      try {
+        await sql`
+          UPDATE public.report_verification_runs
+          SET status='failed',completed_at=now(),
+              summary='Verification processing failed; administrator review is required.'
+          WHERE id=${runId} AND status='running'
+        `;
+      } catch (statusError) {
+        console.error("Could not mark verification run failed:", statusError?.message || "unknown error");
+      }
+    }
     console.error("Admin verification run failed:", error?.message || "unknown error");
     return res.status(503).json({ error: "Verification could not be completed; no report decision was changed." });
   }
