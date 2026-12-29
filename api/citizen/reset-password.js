@@ -1,3 +1,4 @@
+const crypto=require("crypto");
 const {neon,normalizeEmail,validEmail,passwordHash,hashSecret,clearCookie,originAllowed,PASSWORD_MIN,PASSWORD_MAX}=require("../_lib/citizen-auth");
 module.exports=async function(req,res){
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");
@@ -7,7 +8,15 @@ module.exports=async function(req,res){
  if(!validEmail(email)||code.length<20||code.length>80||typeof password!=="string"||password.length<PASSWORD_MIN||password.length>PASSWORD_MAX)
   return res.status(400).json({error:"Enter your account email, a valid unused recovery code, and a new password of at least 12 characters."});
  try{
-  const sql=neon(process.env.DATABASE_URL),encoded=passwordHash(password),codeHash=hashSecret(code);
+  if(typeof process.env.CITIZEN_AUTH_SECRET!=="string"||Buffer.byteLength(process.env.CITIZEN_AUTH_SECRET)<32)throw new Error("Citizen auth secret is not configured");
+  const ip=String(req.headers["x-vercel-forwarded-for"]||req.headers["x-forwarded-for"]||"").split(",")[0].trim().slice(0,80);
+  const fp=crypto.createHmac("sha256",process.env.CITIZEN_AUTH_SECRET).update(email+"|"+ip).digest("hex");
+  const sql=neon(process.env.DATABASE_URL);
+  const limits=await sql`WITH cleanup AS (DELETE FROM public.citizen_auth_attempts WHERE attempted_at<now()-interval '24 hours' RETURNING id),
+   inserted AS (INSERT INTO public.citizen_auth_attempts(fingerprint) VALUES(${fp}) RETURNING id)
+   SELECT (SELECT count(*)::int FROM public.citizen_auth_attempts WHERE fingerprint=${fp} AND attempted_at>now()-interval '15 minutes')+1 AS attempts FROM inserted`;
+  if((limits[0]?.attempts||0)>8)return res.status(429).json({error:"Too many password reset attempts. Try again later."});
+  const encoded=passwordHash(password),codeHash=hashSecret(code);
   const rows=await sql`WITH account AS (
     SELECT id FROM public.citizen_accounts WHERE email_normalized=${email} AND status='active' LIMIT 1
    ), consumed AS (
