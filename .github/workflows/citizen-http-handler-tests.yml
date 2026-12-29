@@ -24,5 +24,6 @@ jobs:
         run: |
           node --test \
             tests/citizen-http-handlers.test.js \
+            tests/citizen-session-lifecycle.test.js \
             tests/citizen-account-reset-flow.test.js \
             tests/citizen-password-reset-contract.test.js
