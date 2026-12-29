@@ -89,3 +89,5 @@ test("rejects malformed identifiers and oversized batches", () => {
     runId, batch: makeBatch(tooMany), allowedEvidenceIds: [evidenceId]
   }), /Too many findings/);
 });
+
+// CI coverage for the persistence preparation boundary.
