@@ -21,6 +21,7 @@ Schema migrations:
 - `db/migrations/004_runtime_least_privilege.sql`: converges existing and fresh databases on least-privilege runtime/admin grants and command-specific row-level security policies; also creates the admin sign-in throttle table.
 - `db/migrations/005_evidence_rescan_claims.sql`: adds expiring administrator rescan claims and the minimum admin update permission needed to prevent concurrent rescans.
 - `db/migrations/006_ai_evidence_verification.sql`: adds admin-only verification run, finding, evidence-analysis and source-registry tables with row-level security.
+- `db/migrations/007_report_submission_key.sql`: adds a nullable, uniquely indexed `submission_key` so a retried or double-submitted report returns the original receipt instead of creating a duplicate. Apply it before deploying code that writes the column; intake fails closed if the column is absent.
 
 Tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
@@ -29,6 +30,8 @@ Tables and views:
 - `admin_login_attempts`: HMAC-fingerprinted administrator sign-in throttling state; accessible only to the admin role.
 - `report_events`: internal review/audit history.
 - `report_intake_rate_limits`: HMAC-SHA256 address digests, an hourly request counter and last-seen time. Raw visitor IP addresses are not stored; expired entries are pruned after 48 hours.
+
+Browser-side behaviour: the form validates in Bengali and English before sending, never pre-selects a consent box, stores contact details only when the reporter explicitly agrees, and warns against submitting national ID numbers, bank details, passwords, private addresses or medical data. Turnstile is loaded from `challenges.cloudflare.com` only after the server confirms the form is launched; the public Content-Security-Policy admits that host for scripts, frames and connections. The browser checks file signatures itself before uploading, shows per-file progress and a plain-language outcome (received, pending, rejected or failed), never places the upload capability or storage keys in the page, and never saves report text to browser storage. Every API failure carries a stable `code` so the page can distinguish a failed security check, a validation problem, rate limiting (`Retry-After`) and a temporary outage without losing what the user typed. A random `submission_key` generated in the browser makes a retried request return the original receipt instead of a second report.
 - `public_verified_reports`: restricted view for reports explicitly consented to, verified and approved for publication.
 
 The Vercel projects use sensitive server-side database environment variables. The public API connection uses the least-privilege `haimechar_runtime` role (reports/events SELECT+INSERT; upload sessions SELECT+INSERT+UPDATE; evidence operations required for upload and retention; public view SELECT only). The private admin API uses `haimechar_admin` for report review, audit events, evidence metadata deletion and controlled pending-evidence rescan updates, and login throttling. Never expose database credentials to browser JavaScript or commit credentials.
@@ -37,8 +40,11 @@ The Vercel projects use sensitive server-side database environment variables. Th
 
 ## Submission status and privacy
 
-The public submission form is not currently exposed. Server-side intake and evidence components have been configured, but the complete public submission and evidence workflow still requires end-to-end acceptance testing. The submission API requires all of the following before it can accept a report:
+The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but it is **not exposed to the public** until the owner launches it. The static page shows a "submissions are not open yet" notice. The browser asks `GET /api/config` and reveals the form only when the server answers `formExposed: true`, which requires both the intake settings below and the separate launch flag `REPORT_INTAKE_PUBLIC_FORM_ENABLED=true`. Keeping that flag apart from `REPORT_INTAKE_ENABLED` lets the server workflow be validated privately before the public is invited to submit anything. With JavaScript disabled, a failed config request or a missing flag, the form stays hidden.
+
+The submission API requires all of the following before it can accept a report:
 - Explicit `REPORT_INTAKE_ENABLED=true`.
+- `DATABASE_URL` for the least-privilege runtime role.
 - Cloudflare Turnstile site and secret keys, with server-side hostname verification.
 - A server-only `RATE_LIMIT_HMAC_SECRET` (at least 32 bytes).
 - A valid trusted client IP supplied by the hosting platform.
