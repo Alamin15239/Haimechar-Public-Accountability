@@ -2,7 +2,7 @@
 
 function normalizeText(value) {
   return String(value || "").normalize("NFKC").toLowerCase()
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 
 function buildDeterministicFindings({ report, evidence = [], duplicateEvidence = [], similarReports = [] }) {
