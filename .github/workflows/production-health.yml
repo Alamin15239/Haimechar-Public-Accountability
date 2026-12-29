@@ -29,7 +29,7 @@ jobs:
           grep -qi "৯০" /tmp/privacy.html
       - name: Check private evidence gateway health endpoint
         run: |
-          curl --fail --silent --show-error --max-time 20 https://haimechar-evidence-gateway.alamin-kha-saadfreeh.workers.dev/health -o /tmp/gateway.json
+          curl --fail --silent --show-error --max-time 20 https://haimechar-evidence-gateway.haimechar.workers.dev/health -o /tmp/gateway.json
           node -e '
           const fs = require("node:fs");
           const data = JSON.parse(fs.readFileSync("/tmp/gateway.json", "utf8"));
