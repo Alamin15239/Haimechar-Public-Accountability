@@ -72,16 +72,18 @@ async function runVerification(req, res, actor) {
       `;
     }
 
+    // Write the audit event before marking the run complete. If it fails, the
+    // catch path can still mark this run failed instead of leaving a false success.
+    await sql`
+      INSERT INTO public.report_events(report_id,actor_id,event_type,note)
+      VALUES (${reportId},${actor.email},'ai_verification_run',
+        ${"Deterministic verification processing reached finalization. Findings: " + findings.length + ". See the private run record for final status; human review required."})
+    `;
     await sql`
       UPDATE public.report_verification_runs
       SET status='completed',completed_at=now(),
           summary=${findings.length + " review finding(s); no automated truth determination was made."}
-      WHERE id=${runId}
-    `;
-    await sql`
-      INSERT INTO public.report_events(report_id,actor_id,event_type,note)
-      VALUES (${reportId},${actor.email},'ai_verification_run',
-        ${"Deterministic verification checks completed. Findings: " + findings.length + ". Human review required; no automated false/true verdict."})
+      WHERE id=${runId} AND status='running'
     `;
     return res.status(200).json({
       completed: true, runId, findingsCount: findings.length,
@@ -116,11 +118,18 @@ async function readFindings(req, res) {
       WHERE report_id=${reportId}
       ORDER BY created_at DESC LIMIT 10
     `;
+    // The admin UI displays the newest run's status beside its findings. Scope
+    // findings to that run so older results cannot be mistaken for current ones.
     const findings = runs.length ? await sql`
       SELECT id,run_id,evidence_id,finding_type,severity,confidence,title,details,
         source_label,source_url,related_report_id,reviewed_at,reviewer_outcome,created_at
       FROM public.report_verification_findings
       WHERE report_id=${reportId}
+        AND run_id=(
+          SELECT id FROM public.report_verification_runs
+          WHERE report_id=${reportId}
+          ORDER BY created_at DESC LIMIT 1
+        )
       ORDER BY created_at DESC LIMIT 100
     ` : [];
     return res.status(200).json({ runs, findings });
