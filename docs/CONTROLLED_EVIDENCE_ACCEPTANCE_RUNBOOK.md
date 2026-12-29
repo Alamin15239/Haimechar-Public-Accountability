@@ -68,3 +68,18 @@ Use a generated harmless PDF or image fixture and record only test IDs, statuses
 Production acceptance remains blocked until the isolated end-to-end workflow passes and the owner reviews the evidence. A production smoke test must be separately planned with explicit approval, a bounded maintenance window, a non-public way to submit the synthetic fixture, and verified cleanup. Do not turn on the public launch flag simply to test the upload pipeline.
 
 After all gates pass, the owner must explicitly authorize the public launch. Until then, keep public intake closed and do not invite submissions.
+
+
+## 6. Verified preflight snapshot — 2026-12-29
+
+Read-only checks performed against the current production configuration:
+
+- Public Vercel project reports `functionDefaultTimeout=300` seconds. This exceeds the Bouncer adapter's 120-second maximum polling window; still confirm the deployed function's effective setting after each relevant release.
+- Production `REPORT_INTAKE_ENABLED=false`; the separate `REPORT_INTAKE_PUBLIC_FORM_ENABLED` variable is not configured. The public intake therefore remains closed.
+- Production `EVIDENCE_UPLOAD_ENABLED=true`, but the upload API requires a previously issued bearer capability. A read-only production database aggregate query found zero unexpired, unrevoked upload capabilities.
+- The same aggregate query found zero reports, zero evidence records, and zero report events at the time checked.
+- Both public and private-admin Vercel production deployments report `READY` for commit `4de0dc9e76995cff455fb85926fd603dea411ca3`. GitHub Actions push validation runs #310 and #311 for that commit completed successfully.
+- The private-admin Vercel project reports SSO protection enabled for all deployment environments.
+- Runtime log search over the latest 50 minutes found no evidence-retention function log entries. This is not proof that the daily retention job has never run; its schedule is 02:30 UTC and the available runtime-log window is limited.
+
+These observations are a point-in-time snapshot, not a launch approval. Do not infer a successful R2 upload, Bouncer scan, promotion, admin download, or retention deletion from these checks.
