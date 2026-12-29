@@ -1,0 +1,38 @@
+"use strict";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId, fetchImpl = fetch }) {
+  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
+      || typeof gatewaySecret !== "string" || gatewaySecret.length < 32
+      || !UUID.test(String(evidenceId || ""))) {
+    throw new TypeError("Valid private evidence deletion settings are required");
+  }
+
+  const base = gatewayUrl.replace(/\/+$/, "");
+  const deleted = [];
+  // A promotion can leave both namespaces populated if a later DB or cleanup
+  // step failed. Confirm both idempotent deletes before removing DB metadata.
+  for (const objectKey of ["quarantine/" + evidenceId, "evidence/" + evidenceId]) {
+    const response = await fetchImpl(base + "/delete", {
+      method: "DELETE",
+      headers: {
+        Authorization: "Bearer " + gatewaySecret,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ objectKey }),
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
+      redirect: "error"
+    });
+    let payload;
+    try { payload = await response.json(); } catch { payload = null; }
+    if (!response.ok || !payload || payload.ok !== true) {
+      throw new Error("Private evidence object deletion was not confirmed");
+    }
+    deleted.push(objectKey);
+  }
+  return deleted;
+}
+
+module.exports = { deleteEvidenceObjects };
