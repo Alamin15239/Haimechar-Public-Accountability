@@ -69,19 +69,18 @@ function createReportHandler(dependencies = {}) {
       let citizenId = null;
       const citizenToken = readCookie(req);
       if (citizenToken) {
+        // Account ownership is optional for public intake. A stale or malformed
+        // citizen cookie must never prevent a guest from submitting a report.
         if (!/^[A-Za-z0-9_-]{43}$/.test(citizenToken)) {
           clearCookie(res);
-          return res.status(401).json({ error: "Your account session expired. Sign in again.", code: "citizen_auth_required" });
+        } else {
+          const account = await sql`SELECT a.id FROM public.citizen_sessions s
+            JOIN public.citizen_accounts a ON a.id=s.citizen_id
+            WHERE s.session_hash=${hashSecret(citizenToken)}
+              AND s.revoked_at IS NULL AND s.expires_at>now() AND a.status='active' LIMIT 1`;
+          if (!account.length) clearCookie(res);
+          else citizenId = account[0].id;
         }
-        const account = await sql`SELECT a.id FROM public.citizen_sessions s
-          JOIN public.citizen_accounts a ON a.id=s.citizen_id
-          WHERE s.session_hash=${hashSecret(citizenToken)}
-            AND s.revoked_at IS NULL AND s.expires_at>now() AND a.status='active' LIMIT 1`;
-        if (!account.length) {
-          clearCookie(res);
-          return res.status(401).json({ error: "Your account session expired. Sign in again.", code: "citizen_auth_required" });
-        }
-        citizenId = account[0].id;
       }
       // Every attempt consumes a rate-limit slot, including replays, so a
       // retried request can never be used to bypass the submission limit.
