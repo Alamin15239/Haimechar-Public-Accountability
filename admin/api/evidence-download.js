@@ -41,6 +41,7 @@ module.exports = async function handler(req, res) {
     return res.status(503).json({ error: "Private evidence access is not configured" });
   }
 
+  let upstream;
   try {
     const sql = neon(process.env.ADMIN_DATABASE_URL);
     const rows = await sql`
@@ -65,7 +66,7 @@ module.exports = async function handler(req, res) {
     }
 
     const base = gatewayUrl.replace(/\/+$/, "");
-    const upstream = await fetch(base + "/download", {
+    upstream = await fetch(base + "/download", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + gatewaySecret,
@@ -126,6 +127,9 @@ module.exports = async function handler(req, res) {
     });
     stream.pipe(res);
   } catch (error) {
+    if (upstream?.body && !res.headersSent) {
+      try { await upstream.body.cancel(); } catch {}
+    }
     console.error("Admin evidence download failed:", error?.message || "unknown error");
     if (!res.headersSent) return res.status(503).json({ error: "Evidence download is temporarily unavailable" });
     res.destroy(error);
