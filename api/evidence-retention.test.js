@@ -117,9 +117,10 @@ test("quarantine cleanup failure does not prevent independent retention cleanup"
   assert.deepEqual(h.events, ["database-connect", "quarantine-cleanup", "retention"]);
   assert.equal(res.body.quarantineCleanup.failed, 1);
   assert.equal(res.body.retention.deleted, 1);
-  assert.equal(h.logs.length, 1);
-  assert.equal(h.logs[0][0], "info");
-  assert.equal(JSON.parse(h.logs[0][2]).failed, 1);
+  assert.equal(h.logs.length, 2);
+  assert.equal(h.logs[0][0], "error");
+  assert.equal(h.logs[1][0], "info");
+  assert.equal(JSON.parse(h.logs[1][2]).failed, 1);
 });
 
 test("retention database failure returns generic 503 without leaking internals", async () => {
