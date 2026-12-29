@@ -98,7 +98,7 @@ test("runs quarantine retry before 90-day retention and reports both results", a
   });
   assert.equal(res.headers["Cache-Control"], "no-store, max-age=0");
   assert.equal(res.headers["X-Content-Type-Options"], "nosniff");
-  assert.equal(h.logs.filter(entry => entry[0] === "error").length, 1);
+  assert.equal(h.logs.length, 1);
   assert.equal(h.logs[0][0], "info");
   const summary = JSON.parse(h.logs[0][2]);
   assert.equal(summary.event, "evidence_retention_completed");
@@ -118,6 +118,8 @@ test("quarantine cleanup failure does not prevent independent retention cleanup"
   assert.equal(res.body.quarantineCleanup.failed, 1);
   assert.equal(res.body.retention.deleted, 1);
   assert.equal(h.logs.length, 1);
+  assert.equal(h.logs[0][0], "info");
+  assert.equal(JSON.parse(h.logs[0][2]).failed, 1);
 });
 
 test("retention database failure returns generic 503 without leaking internals", async () => {
