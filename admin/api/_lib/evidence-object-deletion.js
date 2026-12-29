@@ -2,14 +2,27 @@
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function validateGatewayUrl(value) {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" || !parsed.hostname
+        || parsed.username || parsed.password || parsed.search || parsed.hash) {
+      return null;
+    }
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 async function deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId, fetchImpl = fetch }) {
-  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
-      || typeof gatewaySecret !== "string" || gatewaySecret.length < 32
+  const base = validateGatewayUrl(gatewayUrl);
+  if (!base || typeof gatewaySecret !== "string" || gatewaySecret.length < 32
       || !UUID.test(String(evidenceId || ""))) {
     throw new TypeError("Valid private evidence deletion settings are required");
   }
 
-  const base = gatewayUrl.replace(/\/+$/, "");
   const deleted = [];
   // The caller validates that the database storage key matches this UUID.
   // A promotion can leave both namespaces populated if a later DB or cleanup
@@ -36,4 +49,4 @@ async function deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId, fe
   return deleted;
 }
 
-module.exports = { deleteEvidenceObjects };
+module.exports = { deleteEvidenceObjects, validateGatewayUrl };
