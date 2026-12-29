@@ -17,18 +17,18 @@ main{max-width:860px;margin:0 auto;padding:36px 22px 72px}a{color:var(--accent)}
 <a class="back" href="/">← Haimechar Public Accountability</a>
 <div class="brand">Haimechar Public Accountability · হাইমচর জনস্বার্থ</div>
 <h1>Privacy & data handling</h1>
-<p class="meta">Last updated: 27 December 2026</p>
-<div class="notice"><strong>Important — submissions and file uploads are currently disabled.</strong><br>This website is not currently accepting complaints, personal information or evidence files. Do not send sensitive or confidential material through this website while the intake system remains disabled.</div>
+<p class="meta">Last updated: 29 December 2026</p>
+<div class="notice"><strong>Important — the public submission form is not currently available.</strong><br>Server-side intake and evidence components have been configured, but the complete public submission, private storage, malware-scanning and administrator-access workflow has not yet passed its end-to-end acceptance test. Do not attempt to send complaints, personal information or evidence files until an official launch notice is published.</div>
 <h2>1. Who operates this website</h2>
 <p>Haimechar Public Accountability is an independent civic initiative. It is not a government office, law-enforcement body or the Anti-Corruption Commission. No public contact address has currently been designated.</p>
 <h2>2. Information and purpose</h2>
-<p>If a secure intake process is enabled in the future, information may be processed only to receive, assess, verify and manage public-interest reports, protect the service against abuse, and maintain security and accountability records. Information will not be published merely because it was submitted. Publication requires a separate review and, where applicable, consent.</p>
+<p>When the public intake workflow is launched, information may be processed only to receive, assess, verify and manage public-interest reports, protect the service against abuse, and maintain security and accountability records. Information will not be published merely because it was submitted. Publication requires a separate review and, where applicable, consent.</p>
 <h2>3. Evidence files and malware scanning</h2>
-<p>The planned evidence workflow uses private Cloudflare R2 storage and the Bouncer malware-scanning service. If that workflow is enabled, an uploaded file will be sent to Bouncer for malware analysis before it can be made available to an administrator. Files that do not receive a verified clean result will not be promoted to the clean evidence area or made available for download.</p>
+<p>The evidence workflow is designed to use private Cloudflare R2 storage and the Bouncer malware-scanning service. Once public uploads are launched, an uploaded file will be sent to Bouncer for malware analysis before it can be made available to an administrator. Files that do not receive a verified clean result will not be promoted to the clean evidence area or made available for download.</p>
 <p>Bouncer's published malware-scanning documentation says uploaded file content is deleted after scanning, within 24 hours at most. It also says scan records such as the verdict, file name and file hash remain in the Bouncer dashboard while the account is active. See <a href="https://usebouncer.dev/docs/" rel="noopener noreferrer">Bouncer API documentation</a> and <a href="https://usebouncer.dev/blog/free-malware-scanning-apis-compared/" rel="noopener noreferrer">Bouncer's explanation of its file handling</a>. Bouncer is an independent third-party service; its own privacy terms govern its processing.</p>
 <h2>4. Storage and retention</h2>
 <p>Evidence files held in Haimchar's private storage are scheduled for automatic deletion 90 days after the upload timestamp. The deletion process removes the stored object and its evidence metadata and records an internal audit event. Evidence may be deleted earlier when a report is withdrawn or an authorized administrator approves a deletion request. Rejected and pending evidence is also subject to the same 90-day maximum. The scheduled cleanup runs daily; a short operational delay may occur before a file is removed after it becomes eligible.</p>
-<p>Evidence uploads remain disabled until the scheduled cleanup, early-deletion procedure and full upload-to-download security workflow have been deployed and tested. The retention period applies to evidence files, not necessarily to report records or security/audit records, which may be retained separately.</p>
+<p>Public evidence uploads will remain unavailable until the scheduled cleanup, early-deletion procedure and full upload-to-download security workflow have been deployed and tested. The retention period applies to evidence files, not necessarily to report records or security/audit records, which may be retained separately.</p>
 <h2>5. Security and limits</h2>
 <p>Technical safeguards are intended to include private object storage, restricted server-side credentials, file-type and size validation, malware scanning, authenticated administrative access and audit records. No internet service can guarantee absolute security or anonymity. Do not submit passwords, national identity numbers, bank details, private addresses, medical records or another person's sensitive information.</p>
 <h2>6. Publication and fairness</h2>
@@ -37,8 +37,8 @@ main{max-width:860px;margin:0 auto;padding:36px 22px 72px}a{color:var(--accent)}
 <p>This notice may be updated when the intake process, service providers or retention schedule change. The date above indicates the latest revision.</p>
 <div class="lang" lang="bn">
 <h1>গোপনীয়তা ও তথ্য ব্যবস্থাপনা</h1>
-<p class="meta">সর্বশেষ হালনাগাদ: ২৭ ডিসেম্বর ২০২৬</p>
-<div class="notice"><strong>গুরুত্বপূর্ণ — বর্তমানে অভিযোগ জমা ও ফাইল আপলোড বন্ধ।</strong><br>এই ওয়েবসাইটে এখনো অভিযোগ, ব্যক্তিগত তথ্য বা প্রমাণের ফাইল গ্রহণ করা হচ্ছে না। নিরাপদ তথ্য জমার ব্যবস্থা চালু না হওয়া পর্যন্ত কোনো সংবেদনশীল বা গোপনীয় তথ্য পাঠাবেন না।</div>
+<p class="meta">সর্বশেষ হালনাগাদ: ২৯ ডিসেম্বর ২০২৬</p>
+<div class="notice"><strong>গুরুত্বপূর্ণ — জনসাধারণের জন্য তথ্য জমার ফর্ম এখনো চালু হয়নি।</strong><br>সার্ভার-সাইড তথ্য গ্রহণ ও প্রমাণ ব্যবস্থার উপাদান কনফিগার করা হয়েছে; তবে জনসাধারণের ফর্ম, ব্যক্তিগত সংরক্ষণ, ম্যালওয়্যার পরীক্ষা এবং প্রশাসকের নিরাপদ প্রবেশাধিকার—সম্পূর্ণ প্রক্রিয়ার end-to-end পরীক্ষা এখনো শেষ হয়নি। আনুষ্ঠানিক চালুর ঘোষণা না আসা পর্যন্ত কোনো অভিযোগ, ব্যক্তিগত তথ্য বা প্রমাণের ফাইল পাঠানোর চেষ্টা করবেন না।</div>
 <h2>১. ওয়েবসাইট পরিচালনা</h2>
 <p>হাইমচর জনস্বার্থ একটি স্বাধীন নাগরিক উদ্যোগ। এটি কোনো সরকারি দপ্তর, আইন প্রয়োগকারী সংস্থা বা দুর্নীতি দমন কমিশনের ওয়েবসাইট নয়। বর্তমানে কোনো প্রকাশ্য যোগাযোগের ঠিকানা নির্ধারিত হয়নি।</p>
 <h2>২. তথ্য সংগ্রহ ও ব্যবহারের উদ্দেশ্য</h2>
