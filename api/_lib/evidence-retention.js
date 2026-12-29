@@ -148,6 +148,11 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         }
       }
       if (!storageConfirmed) {
+        await sql`
+          UPDATE public.evidence_files
+          SET scan_claim_token = NULL, scan_claimed_at = NULL
+          WHERE id = ${item.id} AND scan_claim_token = ${claimToken}
+        `;
         await recordFailure(item);
         result.failed += 1;
         return;
@@ -176,6 +181,11 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
       `;
       if (removed && removed.length === 1) result.deleted += 1;
       else {
+        await sql`
+          UPDATE public.evidence_files
+          SET scan_claim_token = NULL, scan_claimed_at = NULL
+          WHERE id = ${item.id} AND scan_claim_token = ${claimToken}
+        `;
         await recordFailure(item);
         result.failed += 1;
       }
