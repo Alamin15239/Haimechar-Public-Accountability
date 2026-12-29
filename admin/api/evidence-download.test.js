@@ -133,12 +133,13 @@ function makeHarness(options = {}) {
     sqlCalls,
     gatewayCalls,
     wasCancelled: () => cancelled,
-    makeCancellableUpstream() {
+    makeCancellableUpstream(status = 200) {
       const stream = new ReadableStream({
         start(controller) { controller.enqueue(FILE_BYTES); },
         cancel() { cancelled = true; }
       });
       return new Response(stream, {
+        status,
         headers: {
           "content-type": "application/pdf",
           "content-length": String(FILE_BYTES.length)
@@ -273,3 +274,24 @@ test("audit failure cancels the upstream stream and releases no evidence bytes",
   assert.equal(res.text(), "");
   assert.equal(h.wasCancelled(), true);
 });
+
+
+for (const [status, expectedStatus] of [[404, 404], [503, 503]]) {
+  test("gateway HTTP " + status + " response body is cancelled", async t => {
+    const h = makeHarness();
+    t.after(h.cleanup);
+    const upstream = h.makeCancellableUpstream(status);
+    global.fetch = async (url, init) => {
+      h.gatewayCalls.push({ url, init });
+      return upstream;
+    };
+    const res = h.response();
+
+    await handler(h.request(), res);
+
+    assert.equal(res.statusCode, expectedStatus);
+    assert.equal(res.text(), "");
+    assert.equal(h.wasCancelled(), true);
+    assert.equal(h.sqlCalls.length, 1);
+  });
+}
