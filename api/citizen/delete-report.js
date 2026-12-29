@@ -35,17 +35,10 @@ module.exports=async function(req,res){
   if(typeof process.env.CITIZEN_AUTH_SECRET!=="string"||Buffer.byteLength(process.env.CITIZEN_AUTH_SECRET)<32)
    throw new Error("Deletion audit secret is not configured");
   const auditHash=value=>crypto.createHmac("sha256",process.env.CITIZEN_AUTH_SECRET).update(String(value)).digest("hex");
-  const removed=await sql`WITH target AS MATERIALIZED (
-    SELECT reference_code FROM public.reports WHERE id=${id} AND citizen_id=${citizen.id}
-   ), audit AS (
-    INSERT INTO public.citizen_deletion_audit(citizen_id_hash,report_reference_hash,evidence_objects_deleted)
-    SELECT ${auditHash(citizen.id)},${auditHash(owned[0].reference_code)},${evidence.length*2} FROM target
-    RETURNING id
-   ), deleted AS (
-    DELETE FROM public.reports WHERE id=${id} AND citizen_id=${citizen.id} RETURNING id
-   )
-   SELECT deleted.id FROM deleted CROSS JOIN audit`;
-  if(!removed.length)throw new Error("Report deletion was not committed");
+  const removed=await sql`SELECT public.delete_citizen_report(
+    ${id},${citizen.id},${auditHash(citizen.id)},${auditHash(owned[0].reference_code)},${evidence.length*2}
+   ) AS deleted`;
+  if(!removed[0]?.deleted)throw new Error("Report deletion was not committed");
   return res.status(200).json({deleted:true,evidenceObjectsDeleted:evidence.length*2,audited:true});
  }catch(error){
   if(sql&&claimed.length){
