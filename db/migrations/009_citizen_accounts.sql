@@ -86,6 +86,7 @@ GRANT SELECT, INSERT, UPDATE ON public.citizen_notifications TO haimechar_runtim
 GRANT INSERT ON public.citizen_deletion_audit TO haimechar_runtime;
 GRANT SELECT, INSERT, UPDATE ON public.citizen_accounts TO haimechar_admin;
 GRANT SELECT ON public.citizen_sessions, public.citizen_notifications TO haimechar_admin;
+GRANT INSERT ON public.citizen_notifications TO haimechar_admin;
 GRANT USAGE, SELECT ON SEQUENCE public.citizen_deletion_audit_id_seq TO haimechar_runtime;
 
 DROP POLICY IF EXISTS citizen_accounts_runtime ON public.citizen_accounts;
@@ -137,3 +138,47 @@ GRANT USAGE, SELECT ON SEQUENCE public.citizen_auth_attempts_id_seq TO haimechar
 DROP POLICY IF EXISTS citizen_auth_attempts_runtime ON public.citizen_auth_attempts;
 CREATE POLICY citizen_auth_attempts_runtime ON public.citizen_auth_attempts
   TO haimechar_runtime USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS citizen_notifications_admin_insert ON public.citizen_notifications;
+CREATE POLICY citizen_notifications_admin_insert ON public.citizen_notifications
+  FOR INSERT TO haimechar_admin WITH CHECK (true);
+
+-- A narrowly scoped SECURITY DEFINER function permits a citizen to delete only
+-- their own report after the API has confirmed both private evidence objects are gone.
+CREATE OR REPLACE FUNCTION public.delete_citizen_report(
+  p_report_id uuid,
+  p_citizen_id uuid,
+  p_citizen_hash text,
+  p_reference_hash text,
+  p_evidence_object_count integer
+) RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_reference text;
+BEGIN
+  IF p_citizen_hash !~ '^[0-9a-f]{64}$'
+     OR p_reference_hash !~ '^[0-9a-f]{64}$'
+     OR p_evidence_object_count < 0 THEN
+    RAISE EXCEPTION 'Invalid deletion audit input';
+  END IF;
+  SELECT reference_code INTO v_reference
+    FROM public.reports
+    WHERE id = p_report_id AND citizen_id = p_citizen_id
+    FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  INSERT INTO public.citizen_deletion_audit(
+    citizen_id_hash, report_reference_hash, evidence_objects_deleted
+  ) VALUES (
+    p_citizen_hash, p_reference_hash, p_evidence_object_count
+  );
+  DELETE FROM public.reports WHERE id = p_report_id AND citizen_id = p_citizen_id;
+  RETURN FOUND;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.delete_citizen_report(uuid,uuid,text,text,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_citizen_report(uuid,uuid,text,text,integer) TO haimechar_runtime;
