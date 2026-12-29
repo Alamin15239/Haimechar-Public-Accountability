@@ -27,9 +27,15 @@ function makeSql(row, events = []) {
   const sql = async (strings, ...values) => {
     calls += 1;
     queries.push(strings.join("?"));
-    events.push(calls === 1 ? "select" : strings.join("?").includes("evidence_retention_attempt_failed") ? "attempt-failed" : "delete-and-audit");
+    const query = strings.join("?");
+    events.push(calls === 1 ? "select"
+      : query.includes("evidence_retention_attempt_failed") ? "attempt-failed"
+      : query.includes("SET scan_claim_token = gen_random_uuid") ? "claim"
+      : query.includes("SET scan_claim_token = NULL") ? "release"
+      : "delete-and-audit");
     if (calls === 1) return [row];
     assert.ok(values.includes(ID));
+    if (query.includes("SET scan_claim_token = gen_random_uuid")) return [{ scan_claim_token: "claim-token" }];
     return [{ report_id: REPORT_ID }];
   };
   sql.calls = () => calls;
@@ -103,7 +109,7 @@ test("expired evidence deletes both namespaces before metadata and audit", async
   });
   assert.deepEqual(result, { examined: 1, deleted: 1, failed: 0 });
   assert.deepEqual(deletedKeys, ["quarantine/" + ID, "evidence/" + ID]);
-  assert.deepEqual(events, ["select", "storage-delete", "storage-delete", "delete-and-audit"]);
+  assert.deepEqual(events, ["select", "claim", "storage-delete", "storage-delete", "delete-and-audit"]);
   assert.match(sql.queries[0], /retry_candidates/);
   assert.match(sql.queries[0], /LIMIT 12/);
   assert.equal(sql.queries[0].split("LIMIT ?").length - 1, 2);
@@ -121,7 +127,7 @@ test("already-missing objects are accepted as idempotent deletion success", asyn
   });
   assert.deepEqual(result, { examined: 1, deleted: 1, failed: 0 });
   assert.equal(count, 2);
-  assert.equal(sql.calls(), 2);
+  assert.equal(sql.calls(), 3);
 });
 
 test("metadata is retained if either namespace deletion fails", async () => {
@@ -138,7 +144,7 @@ test("metadata is retained if either namespace deletion fails", async () => {
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
   assert.equal(count, 2);
-  assert.equal(sql.calls(), 2);
+  assert.equal(sql.calls(), 4);
 });
 
 test("metadata is retained when first namespace deletion fails", async () => {
@@ -148,7 +154,7 @@ test("metadata is retained when first namespace deletion fails", async () => {
     fetchImpl: async () => Response.json({ ok: false }, { status: 503 })
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
-  assert.equal(sql.calls(), 2);
+  assert.equal(sql.calls(), 4);
 });
 
 test("malformed or mismatched storage keys are never sent to gateway", async () => {
@@ -225,5 +231,5 @@ test("retention processes records with bounded concurrency of five", async () =>
   assert.deepEqual(result, { examined: 11, deleted: 11, failed: 0 });
   assert.ok(maximum > 1);
   assert.ok(maximum <= 5);
-  assert.equal(sqlCalls, 12);
+  assert.equal(sqlCalls, 23);
 });
