@@ -51,7 +51,7 @@ test("the migration documents that it must precede deployment of the intake rout
 test("administrator session migration restricts session registry access to the admin role", () => {
   const migration = read("db/migrations/008_admin_session_revocation.sql");
   assert.match(migration, /session_hash text PRIMARY KEY/);
-  assert.match(migration, /REVOKE ALL PRIVILEGES ON TABLE public\\.admin_sessions FROM haimechar_runtime/);
-  assert.match(migration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\\.admin_sessions TO haimechar_admin/);
+  assert.match(migration, /REVOKE ALL PRIVILEGES ON TABLE public\.admin_sessions FROM haimechar_runtime/);
+  assert.match(migration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.admin_sessions TO haimechar_admin/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
 });
