@@ -41,7 +41,14 @@ test("rejects findings outside the migration allowlist", () => {
   }), /Unsupported migration finding_type/);
 });
 
-test("requires the batch report to match the caller trusted report", () => {\n  assert.throws(() => prepareEvidenceFindingRows({\n    runId, trustedReportId: otherEvidenceId, batch: makeBatch(),\n    allowedEvidenceIds: [evidenceId]\n  }), /trusted report/);\n});\n\ntest("rejects report or evidence ownership mismatches", () => {
+test("requires the batch report to match the caller trusted report", () => {
+  assert.throws(() => prepareEvidenceFindingRows({
+    runId, trustedReportId: otherEvidenceId, batch: makeBatch(),
+    allowedEvidenceIds: [evidenceId]
+  }), /trusted report/);
+});
+
+test("rejects report or evidence ownership mismatches", () => {
   assert.throws(() => prepareEvidenceFindingRows({
     runId, trustedReportId: reportId, batch: makeBatch([{ ...finding, report_id: otherEvidenceId }]),
     allowedEvidenceIds: [evidenceId]
