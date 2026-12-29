@@ -44,7 +44,7 @@ async function runVerification(c){
   if(!window.confirm("Run private, deterministic checks for date inconsistencies, exact duplicate files and matching report text? Results are review leads only, not a decision that a complaint is true or false."))return;
   button.disabled=true;output.textContent="Running private verification checks…";
   try{
-    const result=await api("/api/verification-run",{method:"POST",body:JSON.stringify({reportId:c.id})});
+    const result=await api("/api/verification",{method:"POST",body:JSON.stringify({reportId:c.id})});
     output.textContent="Completed. "+result.findingsCount+" finding(s). Human review is required; no automated truth decision was made.";
     await loadVerification(c);
   }catch(error){output.textContent="Verification did not complete: "+error.message}
@@ -53,7 +53,7 @@ async function runVerification(c){
 async function loadVerification(c){
   const output=$("#verification-results");if(!output)return;
   try{
-    const result=await api("/api/verification-findings?reportId="+encodeURIComponent(c.id));
+    const result=await api("/api/verification?reportId="+encodeURIComponent(c.id));
     if(!result.runs.length){output.textContent="No verification run has been recorded.";return}
     const findings=result.findings||[];
     output.innerHTML='<p>'+safe(result.runs[0].status)+' · '+safe(result.runs[0].summary||"No summary")+'</p>'+
