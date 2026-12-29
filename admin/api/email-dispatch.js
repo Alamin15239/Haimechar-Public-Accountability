@@ -1,6 +1,6 @@
 "use strict";
 
-const { createResendDispatcher } = require("../../api/_lib/email-outbox");
+const { createResendDispatcher } = require("./_lib/email-outbox");
 
 module.exports = async function emailDispatch(req, res) {
   res.setHeader("Cache-Control", "no-store");
