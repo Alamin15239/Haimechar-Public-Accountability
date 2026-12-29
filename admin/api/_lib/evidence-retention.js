@@ -7,6 +7,11 @@ function isEvidenceStorageKey(key) {
     && /^(?:quarantine|evidence)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key);
 }
 
+function isEvidenceStorageKeyForId(key, id) {
+  return UUID.test(String(id || ""))
+    && (key === "quarantine/" + id || key === "evidence/" + id);
+}
+
 function isRetentionExpired(uploadedAt, now = Date.now()) {
   const uploaded = uploadedAt instanceof Date ? uploadedAt.getTime() : Date.parse(uploadedAt);
   return Number.isFinite(uploaded)
@@ -40,26 +45,36 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, actorId =
     if (!item || !UUID.test(String(item.id || ""))
         || !UUID.test(String(item.report_id || ""))
         || !isEvidenceStorageKey(item.storage_key)
+        || !isEvidenceStorageKeyForId(item.storage_key, item.id)
         || !isRetentionExpired(item.uploaded_at)) {
       result.failed += 1;
       continue;
     }
 
     try {
-      const response = await fetchImpl(base + "/delete", {
-        method: "DELETE",
-        headers: {
-          Authorization: "Bearer " + gatewaySecret,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ objectKey: item.storage_key }),
-        signal: AbortSignal.timeout(15000),
-        cache: "no-store",
-        redirect: "error"
-      });
-      let payload;
-      try { payload = await response.json(); } catch { payload = null; }
-      if (!response.ok || !payload || payload.ok !== true) {
+      // Promotion copies quarantine/<id> to evidence/<id>. Delete both
+      // namespaces before removing metadata so no orphaned private copy remains.
+      let storageConfirmed = true;
+      for (const objectKey of ["quarantine/" + item.id, "evidence/" + item.id]) {
+        const response = await fetchImpl(base + "/delete", {
+          method: "DELETE",
+          headers: {
+            Authorization: "Bearer " + gatewaySecret,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ objectKey }),
+          signal: AbortSignal.timeout(15000),
+          cache: "no-store",
+          redirect: "error"
+        });
+        let payload;
+        try { payload = await response.json(); } catch { payload = null; }
+        if (!response.ok || !payload || payload.ok !== true) {
+          storageConfirmed = false;
+          break;
+        }
+      }
+      if (!storageConfirmed) {
         result.failed += 1;
         continue;
       }
@@ -76,7 +91,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, actorId =
         audit_event AS (
           INSERT INTO public.report_events (report_id, actor_id, event_type, note)
           SELECT report_id, ${actorId}, 'evidence_retention_deleted',
-            'Evidence object and metadata deleted under the 90-day retention schedule.'
+            'Evidence objects and metadata deleted under the 90-day retention schedule.'
           FROM deleted_evidence
           RETURNING report_id
         )
@@ -94,6 +109,7 @@ module.exports = {
   RETENTION_DAYS,
   BATCH_SIZE,
   isEvidenceStorageKey,
+  isEvidenceStorageKeyForId,
   isRetentionExpired,
   deleteExpiredEvidence
 };
