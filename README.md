@@ -9,41 +9,45 @@ Bilingual, mobile-first civic-information website for Haimchar Upazila, Chandpur
 - Production branch: `main`
 - Static site files are served from the repository root.
 - Public Vercel serverless API functions live in `api/`; admin API functions live in `admin/api/`.
+- Vercel is the hosting and deployment platform. Do not deploy without the required release approval.
 
 ## Database
 
-The portal uses Neon PostgreSQL 17 in the Singapore region. The database is isolated in its own Neon project: `haimechar-accountability-db`.
+The portal uses Neon PostgreSQL. The production project is isolated from application hosting.
 
 Schema migrations:
-- `db/migrations/001_initial_schema.sql`: private reports, evidence metadata, audit events and the consent/verification-gated public view.
-- `db/migrations/002_intake_rate_limits.sql`: privacy-preserving rate-limit state.
-- `db/migrations/003_report_upload_sessions.sql`: hashed, short-lived, report-bound upload capabilities.
-- `db/migrations/004_runtime_least_privilege.sql`: converges existing and fresh databases on least-privilege runtime/admin grants and command-specific row-level security policies; also creates the admin sign-in throttle table.
-- `db/migrations/005_evidence_rescan_claims.sql`: adds expiring administrator rescan claims and the minimum admin update permission needed to prevent concurrent rescans.
-- `db/migrations/006_ai_evidence_verification.sql`: adds admin-only verification run, finding, evidence-analysis and source-registry tables with row-level security.
-- `db/migrations/007_report_submission_key.sql`: adds a nullable, uniquely indexed `submission_key` so a retried or double-submitted report returns the original receipt instead of creating a duplicate. Apply it before deploying code that writes the column; intake fails closed if the column is absent.
+- `001_initial_schema.sql`: private reports, evidence metadata, audit events and the consent/verification-gated public view.
+- `002_intake_rate_limits.sql`: privacy-preserving rate-limit state.
+- `003_report_upload_sessions.sql`: hashed, short-lived, report-bound upload capabilities.
+- `004_runtime_least_privilege.sql`: least-privilege runtime/admin grants, command-specific row-level security and admin sign-in throttling.
+- `005_evidence_rescan_claims.sql`: expiring administrator rescan claims and the minimum admin update permission needed to prevent concurrent rescans.
+- `006_ai_evidence_verification.sql`: admin-only verification run, finding, evidence-analysis and source-registry tables.
+- `007_report_submission_key.sql`: nullable, uniquely indexed `submission_key` so retried or double-submitted reports return the original receipt instead of creating duplicates.
 
-Tables and views:
+**Migration 007 status:** it passed apply/rerun and permission checks on the disposable Neon rehearsal branch `rehearsal-migration-007-20261229`. After the user's explicit production-launch approval, it was applied to production Neon on 2026-12-29. The `submission_key` column and partial unique index were verified on production `main`; the runtime role has INSERT/SELECT and remains denied UPDATE/DELETE.
+
+Important tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
-- `evidence_files`: private object-storage references and file scan metadata. Evidence upload remains disabled in production.
+- `evidence_files`: private object-storage references and file scan metadata.
 - `report_upload_sessions`: hashed, short-lived, report-bound upload capabilities; only the runtime role can access this table, with SELECT/INSERT/UPDATE and no DELETE.
 - `admin_login_attempts`: HMAC-fingerprinted administrator sign-in throttling state; accessible only to the admin role.
 - `report_events`: internal review/audit history.
 - `report_intake_rate_limits`: HMAC-SHA256 address digests, an hourly request counter and last-seen time. Raw visitor IP addresses are not stored; expired entries are pruned after 48 hours.
-
-Browser-side behaviour: the form validates in Bengali and English before sending, never pre-selects a consent box, stores contact details only when the reporter explicitly agrees, and warns against submitting national ID numbers, bank details, passwords, private addresses or medical data. Turnstile is loaded from `challenges.cloudflare.com` only after the server confirms the form is launched; the public Content-Security-Policy admits that host for scripts, frames and connections. The browser checks file signatures itself before uploading, shows per-file progress and a plain-language outcome (received, pending, rejected or failed), never places the upload capability or storage keys in the page, and never saves report text to browser storage. Every API failure carries a stable `code` so the page can distinguish a failed security check, a validation problem, rate limiting (`Retry-After`) and a temporary outage without losing what the user typed. A random `submission_key` generated in the browser makes a retried request return the original receipt instead of a second report.
 - `public_verified_reports`: restricted view for reports explicitly consented to, verified and approved for publication.
 
-The Vercel projects use sensitive server-side database environment variables. The public API connection uses the least-privilege `haimechar_runtime` role (reports/events SELECT+INSERT; upload sessions SELECT+INSERT+UPDATE; evidence operations required for upload and retention; public view SELECT only). The private admin API uses `haimechar_admin` for report review, audit events, evidence metadata deletion and controlled pending-evidence rescan updates, and login throttling. Never expose database credentials to browser JavaScript or commit credentials.
+The public API uses the least-privilege runtime database role. The private admin API uses a separate admin role. Never expose database credentials to browser JavaScript or commit credentials.
 
 `GET /api/health` checks database connectivity and returns only a generic connection status. It does not return credentials, table contents or personal information.
 
 ## Submission status and privacy
 
-The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but it is **not exposed to the public** until the owner launches it. The static page shows a "submissions are not open yet" notice. The browser asks `GET /api/config` and reveals the form only when the server answers `formExposed: true`, which requires both the intake settings below and the separate launch flag `REPORT_INTAKE_PUBLIC_FORM_ENABLED=true`. Keeping that flag apart from `REPORT_INTAKE_ENABLED` lets the server workflow be validated privately before the public is invited to submit anything. With JavaScript disabled, a failed config request or a missing flag, the form stays hidden.
+The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but the **public form and report API remain closed** until final live acceptance is complete. `REPORT_INTAKE_PUBLIC_FORM_ENABLED` remains unset/false until those checks pass. The browser keeps the form hidden, and `POST /api/reports` also rejects direct requests unless this same explicit launch flag is true. Server-side credentials may be preconfigured for readiness checks, but they do not open the report API or establish launch readiness.
 
-The submission API requires all of the following before it can accept a report:
+The browser asks `GET /api/config` and reveals the form only when the server answers `formExposed: true`, which requires the intake settings and the separate launch flag. With JavaScript disabled, a failed config request or a missing launch flag, the form stays hidden.
+
+The submission API requires:
 - Explicit `REPORT_INTAKE_ENABLED=true`.
+- Explicit `REPORT_INTAKE_PUBLIC_FORM_ENABLED=true`; without it, direct API requests are rejected before Turnstile, rate-limit or database work.
 - `DATABASE_URL` for the least-privilege runtime role.
 - Cloudflare Turnstile site and secret keys, with server-side hostname verification.
 - A server-only `RATE_LIMIT_HMAC_SECRET` (at least 32 bytes).
@@ -54,37 +58,52 @@ The submission API requires all of the following before it can accept a report:
 
 The rate-limit table is protected by PostgreSQL row-level security and granted only to the runtime role. The separate admin role has no access to it. A rate-limit storage failure blocks intake rather than bypassing the protection.
 
-A private Cloudflare R2 bucket (`haimechar-private-evidence`) and a Worker upload gateway have been provisioned. The bucket's public `r2.dev` endpoint is disabled. The gateway's shared bearer secret and private R2 binding are configured. The report API has a capability-issuance path: when (and only when) `EVIDENCE_UPLOAD_ENABLED=true` and all server-side gateway settings are present, it creates a 15-minute capability bound to the newly inserted report in the same SQL statement as the report and initial audit event. Only the SHA-256 token hash is stored; the raw token is returned once in the successful report response. Each session permits at most three uploads. The capability is not issued when the upload gate is off.
+## Evidence upload, scanning and access
 
-The capability-protected server-side upload proxy is implemented behind the explicit `EVIDENCE_UPLOAD_ENABLED=true` gate (currently false in production). It streams at most 10 MiB, checks file signatures, reserves a report-bound upload slot before reading bytes, sends the file to the private R2 quarantine Worker without exposing its bearer secret, and stores evidence metadata plus an audit event. If metadata persistence fails, it requests quarantine-object deletion and releases the slot only after successful cleanup.
+Evidence is stored in the private Cloudflare R2 bucket `haimechar-private-evidence`. Its public `r2.dev` endpoint is disabled. The authenticated Cloudflare Worker gateway is:
 
-The managed Bouncer v2 malware-scanning adapter is implemented. It accepts a file only when Bouncer returns an explicit `clean` verdict and the returned file size and SHA-256 match the uploaded bytes. Suspicious and malicious verdicts are rejected; timeouts, quota exhaustion and provider errors fail closed. Bouncer receives a copy of each evidence file for scanning; its published materials state uploaded file content is deleted within 24 hours while scan metadata may be retained. The public privacy notice at `/privacy.html` discloses this third-party processing.
+`https://haimechar-evidence-gateway.haimechar.workers.dev`
 
-The Cloudflare gateway Worker supports authenticated quarantine promotion to `evidence/<uuid>` and streams downloads only for objects marked clean. The admin API download route checks the administrator session and database scan status, records an audit event, and the admin UI exposes downloads only for clean evidence.
+When `EVIDENCE_UPLOAD_ENABLED=true` and the server-side gateway settings are present, the report API can issue a 15-minute capability bound to the newly inserted report. Only the SHA-256 token hash is stored; the raw token is returned once. Each session permits at most three uploads.
 
-Pending evidence can be retried from the private admin case view. The admin-only rescan endpoint takes a five-minute database claim lease, reads the private quarantine object through the authenticated Worker, verifies content signature, byte count and SHA-256 against the database, and requires a Bouncer v2 verdict with matching size/hash. Only an explicit clean verdict permits promotion and an audited metadata transition. Suspicious or malicious results are rejected and their quarantine/clean objects are deleted. Provider, network, metadata or integrity failures release the claim and leave the file unavailable; a later attempt can recover an object that was promoted before a failed database commit. The gateway read route accepts only authenticated quarantine keys and clean-promotion recovery; it never exposes a public URL.
+The capability-protected server-side upload proxy:
+- Streams at most 10 MiB and validates file signatures.
+- Reserves a report-bound upload slot before reading bytes.
+- Sends files to private R2 quarantine without exposing the gateway bearer secret to the browser.
+- Stores evidence metadata and an audit event.
+- Attempts quarantine cleanup if metadata persistence fails, and releases the upload slot only after cleanup is confirmed.
 
-## Evidence retention
+The managed Bouncer v2 malware-scanning adapter accepts a file only when Bouncer returns an explicit `clean` verdict and the returned file size and SHA-256 match the uploaded bytes. Suspicious/malicious verdicts are rejected; timeouts, quota exhaustion and provider errors fail closed. Bouncer receives a copy of each evidence file for scanning; its published materials state uploaded file content is deleted within 24 hours while scan metadata may be retained. The public privacy notice at `/privacy.html` discloses this third-party processing.
 
-Evidence objects and their database metadata are scheduled for deletion 90 days after `uploaded_at`. A daily Vercel Cron job calls `GET /api/evidence-retention`; the endpoint requires the Vercel `CRON_SECRET`, deletes the private R2 object first, then deletes its metadata and writes an audit event in one database statement. Failed storage or database operations are retried on a later daily run; batches are limited to 25 objects. Cloudflare R2 lifecycle rules independently expire objects under both `quarantine/` and `evidence/` after 90 days, covering orphaned objects without a database row. The gateway permits deletion of quarantine objects and only clean objects in the evidence namespace. Rejected and pending files are included in the 90-day schedule.
+The gateway supports authenticated quarantine promotion to `evidence/<uuid>` and serves downloads only for objects marked clean. The admin download route checks the administrator session and database scan status, records an audit event before releasing bytes, and the admin UI exposes downloads only for clean evidence.
 
-Before deploying the scheduled job, add a random `CRON_SECRET` of at least 32 characters to the public Vercel project's Production environment and redeploy. Vercel sends this value as a Bearer token to the cron endpoint. Never expose or commit it.
+Pending evidence can be retried from the private admin case view. The admin-only rescan endpoint takes a five-minute database claim lease, reads the private quarantine object through the authenticated Worker, verifies content signature, byte count and SHA-256 against the database, and requires a Bouncer verdict with matching size/hash. Only an explicit clean verdict permits promotion and an audited metadata transition. Suspicious or malicious results are rejected and their quarantine/clean objects are deleted. Provider, network, metadata or integrity failures leave the file unavailable; a later attempt can recover an object promoted before a failed database commit. The gateway read route accepts only authenticated quarantine keys and clean-promotion recovery; it never exposes a public URL.
 
-Early evidence deletion is available from the authenticated admin case view. The administrator must confirm the action and enter a reason; the gateway deletes the object before the database removes its metadata and records the approving administrator and reason in the report audit trail. Use this when a report is withdrawn or a deletion request is approved. The retention period applies to evidence files; report records and audit events may be retained separately.
+## Evidence retention and deletion
 
-## Current verification and outstanding gates
+Evidence objects and their database metadata are scheduled for deletion 90 days after `uploaded_at`. The daily Vercel Cron endpoint is `GET /api/evidence-retention`; it requires `CRON_SECRET`, deletes the private R2 object first, then deletes its metadata and writes an audit event. Failed storage or database operations are retried on a later run; batches are limited to 25 objects. Cloudflare R2 lifecycle rules independently expire objects under both `quarantine/` and `evidence/` after 90 days, covering orphaned objects without a database row. The gateway permits deletion of quarantine objects and promoted evidence objects only when R2 metadata confirms terminal `scanStatus=clean` or `scanStatus=rejected`; pending and unknown-status objects remain protected.
 
-The latest recorded production commit at this documentation revision is `e243dbb53a0bba958699765042734ee93eeec60d`. Both public and admin Vercel production deployments for that commit were reported READY. GitHub Actions security checks passed, including Bouncer API-key and usage verification; application validation also passed. These checks do not constitute a live end-to-end evidence-flow test.
+Before enabling or changing the scheduled job, verify that a random `CRON_SECRET` of at least 32 characters is configured in the public Vercel project's Production environment. Never expose or commit it. The first production retention run still requires observation and audit verification; a configured cron or a healthy endpoint alone does not prove deletion behavior.
 
-The public Vercel project has a production `BOUNCER_API_KEY`; the key is stored as a sensitive environment variable and must never be printed or committed. The production intake and evidence feature flags have been enabled for controlled validation. This does not mean the public submission and upload workflow has passed end-to-end testing.
+Early evidence deletion is available from the authenticated admin case view. The administrator must confirm the action and enter a reason; the gateway deletes the object before the database removes its metadata and records the approving administrator and reason in the report audit trail. The retention period applies to evidence files; report records and audit events may be retained separately.
 
-Outstanding before public launch:
-- Observe the first scheduled retention run and verify its deletion/audit behavior against eligible records; the cron deployment and production secret are configured.
-- Complete a safe end-to-end test from upload through Bouncer, private quarantine, clean promotion and authenticated admin download.
-- Independently verify the deployed gateway health and production integration.
-- Review and remove obsolete ClamAV environment variables and the old scanner project only after confirming they are unused and supported deletion controls are available.
+## Verification status and release gates
 
-Do not announce public availability or invite submissions until these gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Do not collect allegations or personal information until restricted administrator access, access revocation, retention and deletion procedures, abuse protection and notification controls are ready.
+The following checks have been completed:
+- Migration 007 was rehearsed on a disposable Neon branch, then applied to production after explicit approval; the production column/index and runtime role permissions were verified.
+- A synthetic database workflow on that branch verified report/audit/upload-session creation, upload-slot reservation, simulated clean metadata transition, admin readback and runtime denial of review-status updates. This was a database-level simulation, not a live R2 upload or Bouncer scan.
+- GitHub Actions application validation and evidence-security checks passed on the current `main` history.
+- The evidence-security workflow runs local/mocked scanner, upload lifecycle, gateway policy, rescan, cleanup and administrator download tests. It no longer calls Bouncer's external usage endpoint or requires `BOUNCER_API_KEY` in CI.
+- The private admin production deployment was corrected to use the canonical evidence gateway URL and reported READY. This does not prove a complete upload/download transaction.
+
+Still outstanding before public launch:
+- Perform an approved synthetic end-to-end test through the deployed upload API, private R2 quarantine, actual Bouncer scan, clean promotion, database/audit transition and authenticated admin download.
+- Verify rejection and fail-closed cases without using real citizen data.
+- Observe the first scheduled production retention run and verify deletion/audit behavior against eligible synthetic records.
+- Verify the deployed gateway and production integration as part of that controlled acceptance.
+- Review obsolete ClamAV environment variables and the old scanner project; remove them only after confirming they are unused and supported deletion controls are available.
+
+**Safety boundaries:** production deployment and public launch have been approved, but the public intake flag must stay off until the remaining live acceptance gates pass. Do not expose secrets, bypass admin SSO, or treat automated findings as proof of wrongdoing. Do not announce public availability or invite submissions until the acceptance gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Human review remains necessary: automated findings are leads, not truth or fraud verdicts.
 
 The site is an independent citizen initiative, not a government body or official Anti-Corruption Commission intake channel. It is not an emergency or law-enforcement service. For urgent or formal complaints, use the relevant official authority's own reporting channel.
 

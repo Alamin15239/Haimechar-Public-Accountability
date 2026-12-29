@@ -4,7 +4,7 @@ const { consumeSubmissionSlot } = require("./_lib/rate-limit");
 const { createUploadCapability } = require("./_lib/upload-capability");
 const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
 const { validateReportPayload } = require("./_lib/report-validation");
-const { intakeConfigured } = require("./_lib/intake-config");
+const { publicFormEnabled } = require("./_lib/intake-config");
 
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
 const MAX_BODY_BYTES = 20000;
@@ -27,8 +27,8 @@ function createReportHandler(dependencies = {}) {
       res.setHeader("Allow", "POST");
       return res.status(405).json({ error: "Method not allowed", code: "method_not_allowed" });
     }
-    if (!intakeConfigured(env)) {
-      return res.status(503).json({ error: "Private report intake is not enabled yet.", code: "intake_disabled" });
+    if (!publicFormEnabled(env)) {
+      return res.status(503).json({ error: "Public report intake is not open yet.", code: "intake_disabled" });
     }
     if (req.headers.origin !== PUBLIC_ORIGIN) {
       return res.status(403).json({ error: "Request origin not allowed", code: "origin_not_allowed" });

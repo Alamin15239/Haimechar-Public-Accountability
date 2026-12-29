@@ -13,7 +13,7 @@ This Worker fronts the private R2 bucket `haimechar-private-evidence`.
 - `POST /upload`: authenticated, size/type-limited upload into `quarantine/<uuid>`, marked pending.
 - `POST /promote`: authenticated copy from quarantine into `evidence/<uuid>`, marked clean. The source is retained until the caller confirms the database update.
 - `POST /download`: authenticated streaming read of `evidence/<uuid>` only when R2 metadata says `scanStatus=clean`.
-- `DELETE /delete`: authenticated, idempotent deletion of a quarantine object only.
+- `DELETE /delete`: authenticated, idempotent deletion of a quarantine object or a promoted evidence object whose R2 metadata confirms a terminal `scanStatus=clean` or `scanStatus=rejected`. Pending or unknown-status evidence cannot be deleted through this route.
 
 The Worker behavior is covered by `node --test cloudflare/evidence-gateway/worker.test.mjs` in the evidence CI workflow.
 

@@ -8,6 +8,7 @@ const ORIGIN = "https://haimechar-public-accountability.vercel.app";
 const KEY = "5f2c9a1e-3b4d-4e6f-8a9b-0c1d2e3f4a5b";
 const ENV = {
   REPORT_INTAKE_ENABLED: "true",
+  REPORT_INTAKE_PUBLIC_FORM_ENABLED: "true",
   DATABASE_URL: "postgres://runtime:synthetic@example.test/db",
   TURNSTILE_SITE_KEY: "synthetic-site-key",
   TURNSTILE_SECRET_KEY: "synthetic-secret-key",
@@ -111,6 +112,20 @@ test("fails closed with 503 when any intake setting is missing", async () => {
     const res = await handler(makeRequest(), makeContext());
     assert.equal(res.statusCode, 503, key);
     assert.equal(calls.length, 0, "no provider or database call before configuration is confirmed");
+  }
+});
+
+test("rejects direct API submissions until the separate public-launch flag is true", async () => {
+  for (const launchFlag of [undefined, "false", "TRUE", "1"]) {
+    const env = { ...ENV };
+    if (launchFlag === undefined) delete env.REPORT_INTAKE_PUBLIC_FORM_ENABLED;
+    else env.REPORT_INTAKE_PUBLIC_FORM_ENABLED = launchFlag;
+    const { handler, calls } = makeHarness({ env });
+    const res = await handler(makeRequest(), makeContext());
+    assert.equal(res.statusCode, 503, String(launchFlag));
+    assert.equal(res.body.code, "intake_disabled");
+    assert.equal(res.body.error, "Public report intake is not open yet.");
+    assert.equal(calls.length, 0, "closed API must not call Turnstile, rate-limit storage or the database");
   }
 });
 

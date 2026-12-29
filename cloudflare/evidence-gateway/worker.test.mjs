@@ -105,7 +105,7 @@ test("download rejects quarantine keys and promotion rejects evidence keys", asy
   assert.equal(promote.status, 400);
 });
 
-test("delete only removes quarantined objects and verified clean evidence", async () => {
+test("delete only removes quarantined objects and terminal clean or rejected evidence", async () => {
   const bucket = new MemoryBucket();
   const cleanKey = "evidence/" + ID;
   const pendingKey = "evidence/11111111-2222-4333-8444-555555555555";
@@ -184,4 +184,52 @@ test("rescan can recover a clean object after promotion succeeded but DB reconci
   }), env(bucket));
   assert.equal(response.status, 200);
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+});
+
+
+test("promotion retry confirms an already-promoted clean object when quarantine is absent", async () => {
+  const bucket = new MemoryBucket();
+  const cleanKey = "evidence/" + ID;
+  const bytes = encoder.encode("%PDF-recovered-clean");
+  await bucket.put(cleanKey, bytes, {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "clean" }
+  });
+
+  const response = await worker.fetch(request("/promote", "POST", {
+    objectKey: "quarantine/" + ID
+  }), env(bucket));
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true);
+  assert.equal(result.objectKey, cleanKey);
+  assert.equal(result.sizeBytes, bytes.length);
+  assert.equal(result.contentType, "application/pdf");
+  assert.equal(result.alreadyPromoted, true);
+  assert.equal(bucket.items.has("quarantine/" + ID), false);
+});
+
+
+test("rejected promoted evidence can be purged but pending promoted evidence remains protected", async () => {
+  const bucket = new MemoryBucket();
+  const rejectedKey = "evidence/" + ID;
+  const pendingKey = "evidence/11111111-2222-4333-8444-555555555555";
+  await bucket.put(rejectedKey, encoder.encode("rejected"), {
+    customMetadata: { scanStatus: "rejected" }
+  });
+  await bucket.put(pendingKey, encoder.encode("pending"), {
+    customMetadata: { scanStatus: "pending" }
+  });
+
+  const rejected = await worker.fetch(request("/delete", "DELETE", {
+    objectKey: rejectedKey
+  }), env(bucket));
+  assert.equal(rejected.status, 200);
+  assert.equal(bucket.items.has(rejectedKey), false);
+
+  const pending = await worker.fetch(request("/delete", "DELETE", {
+    objectKey: pendingKey
+  }), env(bucket));
+  assert.equal(pending.status, 409);
+  assert.equal(bucket.items.has(pendingKey), true);
 });
