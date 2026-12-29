@@ -122,11 +122,11 @@ async function processEmailFragment(){
  if(!verifyToken&&!resetToken)return;
  history.replaceState(null,"",window.location.pathname+window.location.search);
  if(verifyToken){
-  try{const result=await api("/api/citizen/verify-email",{method:"POST",body:JSON.stringify({token:verifyToken})});setStatus("#email-link-status",result.message);}
+  try{const result=await api("/api/citizen/forgot-password",{method:"POST",body:JSON.stringify({action:"verify",token:verifyToken})});setStatus("#email-link-status",result.message);}
   catch(error){setStatus("#email-link-status",error.message);}
  }else if(resetToken){window.emailResetToken=resetToken;showTab("email-token-reset");}
 }
-$("#verify-email").addEventListener("click",async()=>{const button=$("#verify-email");button.disabled=true;setStatus("#verification-status","");try{const result=await api("/api/citizen/request-verification",{method:"POST",body:"{}"});setStatus("#verification-status",result.message);if(result.verified)button.hidden=true;}catch(error){setStatus("#verification-status",error.message);}finally{button.disabled=false;}});
+$("#verify-email").addEventListener("click",async()=>{const button=$("#verify-email");button.disabled=true;setStatus("#verification-status","");try{const result=await api("/api/citizen/session",{method:"POST",body:"{}"});setStatus("#verification-status",result.message);if(result.verified)button.hidden=true;}catch(error){setStatus("#verification-status",error.message);}finally{button.disabled=false;}});
 async function checkSession(){
  try{const result=await api("/api/citizen/session");if(result.authenticated)showDashboard(result.citizen);else showAuth();}
  catch{showAuth();}
