@@ -21,7 +21,7 @@ module.exports = async function handler(req, res) {
     return res.status(503).json({ error: "Administrator access is not configured" });
   }
 
-  const actor = requireAdmin(req, res);
+  const actor = await requireAdmin(req, res);
   if (!actor) return;
   if (!originAllowed(req)) {
     return res.status(403).json({ error: "Origin not allowed" });
