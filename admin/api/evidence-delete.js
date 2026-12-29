@@ -50,6 +50,10 @@ module.exports = async function handler(req, res) {
     evidence = rows[0];
     if (!STORAGE_KEY.test(String(evidence.storage_key || ""))
         || (evidence.storage_key !== "quarantine/" + id && evidence.storage_key !== "evidence/" + id)) {
+      await sql`
+        UPDATE public.evidence_files SET scan_claim_token = NULL, scan_claimed_at = NULL
+        WHERE id = ${id} AND scan_claim_token = ${evidence.scan_claim_token}
+      `;
       return res.status(409).json({ error: "Evidence storage reference is invalid; deletion was stopped" });
     }
 
@@ -82,6 +86,14 @@ module.exports = async function handler(req, res) {
     }
     return res.status(200).json({ deleted: true, audited: true });
   } catch (error) {
+    if (sql && evidence?.scan_claim_token) {
+      try {
+        await sql`
+          UPDATE public.evidence_files SET scan_claim_token = NULL, scan_claimed_at = NULL
+          WHERE id = ${id} AND scan_claim_token = ${evidence.scan_claim_token}
+        `;
+      } catch { /* stale claims expire and can be retried */ }
+    }
     console.error("Admin evidence deletion failed:", error?.message || "unknown error");
     return res.status(503).json({ error: "Evidence deletion could not be completed" });
   }
