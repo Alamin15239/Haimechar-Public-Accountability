@@ -53,8 +53,12 @@ test("a missing server secret fails closed without a network call", async () => 
 test("provider network failure and timeout fail closed as unavailable", async () => {
   const { verify } = makeVerifier(() => { throw new Error("socket hang up"); });
   await assert.rejects(() => verify(TOKEN), error => error.code === "TURNSTILE_UNAVAILABLE");
-  const { verify: slow } = makeVerifier((init) => new Promise((_resolve, reject) => {
-    init.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  const { verify: slow } = makeVerifier((init) => new Promise((resolve, reject) => {
+    // Keep the event loop alive: AbortSignal.timeout() uses an unref'd timer.
+    setTimeout(() => {
+      if (init.signal.aborted) reject(new Error("aborted"));
+      else resolve(Response.json({ success: true, hostname: HOST }));
+    }, 20);
   }), { timeoutMs: 5 });
   await assert.rejects(() => slow(TOKEN), error => error.code === "TURNSTILE_UNAVAILABLE");
 });
