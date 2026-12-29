@@ -93,3 +93,43 @@ test("admin retention keeps metadata when either storage namespace cannot be del
   assert.equal(fetchCalls, 2);
   assert.equal(sqlCalls, 1, "metadata must remain until both object deletions are confirmed");
 });
+
+
+test("admin retention safely retries metadata deletion after storage objects were already removed", async () => {
+  const id = "6d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6a";
+  const candidate = {
+    id,
+    report_id: "11111111-2222-4333-8444-555555555555",
+    storage_key: "evidence/" + id,
+    uploaded_at: new Date(Date.now() - 91 * DAY)
+  };
+  let sqlCalls = 0;
+  const sql = async () => {
+    sqlCalls += 1;
+    if (sqlCalls === 1 || sqlCalls === 3) return [candidate];
+    if (sqlCalls === 2) throw new Error("synthetic database or audit failure");
+    return [{ report_id: candidate.report_id }];
+  };
+  const deletedKeys = [];
+  const fetchImpl = async (_url, options) => {
+    const key = JSON.parse(options.body).objectKey;
+    deletedKeys.push(key);
+    return Response.json({ ok: true, alreadyDeleted: true });
+  };
+  const args = {
+    sql,
+    gatewayUrl: "https://gateway.example",
+    gatewaySecret: "s".repeat(40),
+    fetchImpl
+  };
+
+  const first = await deleteExpiredEvidence(args);
+  assert.deepEqual(first, { examined: 1, deleted: 0, failed: 1 });
+  const retry = await deleteExpiredEvidence(args);
+  assert.deepEqual(retry, { examined: 1, deleted: 1, failed: 0 });
+  assert.deepEqual(deletedKeys, [
+    "quarantine/" + id, "evidence/" + id,
+    "quarantine/" + id, "evidence/" + id
+  ]);
+  assert.equal(sqlCalls, 4);
+});
