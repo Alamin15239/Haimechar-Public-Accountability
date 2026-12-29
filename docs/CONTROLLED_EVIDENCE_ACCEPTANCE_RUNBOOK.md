@@ -21,6 +21,7 @@ Record timestamps and HTTP status only; do not record secret environment values.
 4. Confirm `POST /api/reports` with a deliberately minimal, non-sensitive test body is rejected with HTTP 503 and `code=intake_disabled` while the public launch flag is off. Do not enable the flag to perform this check.
 5. Confirm the admin site still requires its configured SSO/session protections. Do not weaken authentication to facilitate testing.
 6. Verify the production Cron schedule is configured, but do not manually invoke retention against production merely to prove the endpoint responds.
+7. Verify the deployed Vercel function duration limit for `api/evidence-upload.js` is compatible with the Bouncer adapter's up-to-120-second polling window plus upload and gateway work. The repository's `vercel.json` does not declare a per-function duration override; confirm the effective project setting or redesign the scan as an asynchronous job before live acceptance. Do not assume the code's timeout is the platform's execution allowance.
 
 A healthy API response, configured cron, or passing CI job is not evidence that uploads, scanning, promotion, downloads, or retention have completed successfully.
 
