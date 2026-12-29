@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const { neon } = require("@neondatabase/serverless");
+const neon = connectionString => require("@neondatabase/serverless").neon(connectionString);
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const MAX_ATTEMPTS = 8;
 
