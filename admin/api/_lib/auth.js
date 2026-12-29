@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const { neon } = require("@neondatabase/serverless");
+const neon = (connectionString) => require("@neondatabase/serverless").neon(connectionString);
 const COOKIE = "__Host-haimechar_admin";
 
 function config(env = process.env) {
