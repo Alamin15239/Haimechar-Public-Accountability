@@ -20,6 +20,7 @@ on:
       - "api/_lib/bouncer-scanner.test.js"
       - "cloudflare/evidence-gateway/**"
       - "admin/api/evidence-download.js"
+      - "admin/api/evidence-download.test.js"
       - "admin/api/evidence-delete.js"
       - "admin/api/evidence-rescan.js"
       - "tests/admin-evidence-rescan.test.js"
@@ -79,6 +80,8 @@ jobs:
         run: node --test admin/api/_lib/bouncer-scanner.test.js
       - name: Test admin-project evidence validation
         run: node --test admin/api/_lib/evidence-validation.test.js
+      - name: Test administrator evidence download authorization, integrity, and audit
+        run: node --test admin/api/evidence-download.test.js
       - name: Test isolated administrator rescan workflow
         run: node --test tests/admin-evidence-rescan.test.js
       - name: Test private evidence gateway request policy
@@ -107,6 +110,7 @@ jobs:
           node --check api/_lib/bouncer-scanner.js
           node --check cloudflare/evidence-gateway/worker.mjs
           node --check admin/api/evidence-download.js
+          node --check admin/api/evidence-download.test.js
           node --check admin/api/evidence-delete.js
           node --check admin/api/evidence-rescan.js
           node --check tests/admin-evidence-rescan.test.js
