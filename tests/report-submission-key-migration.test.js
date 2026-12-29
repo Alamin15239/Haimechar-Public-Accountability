@@ -17,9 +17,10 @@ const prose = migration.replace(/^--\s?/gm, "");
 
 test("migrations remain ordered and the replay-protection migration follows 006", () => {
   const files = fs.readdirSync(path.join(root, "db/migrations")).filter((f) => f.endsWith(".sql")).sort();
-  const index = files.indexOf("007_report_submission_key.sql");
-  assert.ok(index === files.length - 1, "007 is the newest migration");
-  assert.equal(files[index - 1], "006_ai_evidence_verification.sql");
+  const index = files.indexOf("008_admin_session_revocation.sql");
+  assert.ok(index === files.length - 1, "008 is the newest migration");
+  assert.equal(files[index - 2], "006_ai_evidence_verification.sql");
+  assert.equal(files[index - 1], "007_report_submission_key.sql");
 });
 
 test("the submission key column and its unique index are idempotent and nullable", () => {
@@ -45,4 +46,12 @@ test("the intake route only relies on the column through the ON CONFLICT guard a
 test("the migration documents that it must precede deployment of the intake route", () => {
   assert.match(prose, /BEFORE deploying code that\s+writes the submission_key column/);
   assert.match(prose, /Intake fails closed if the column is absent/);
+});
+
+test("administrator session migration restricts session registry access to the admin role", () => {
+  const migration = read("db/migrations/008_admin_session_revocation.sql");
+  assert.match(migration, /session_hash text PRIMARY KEY/);
+  assert.match(migration, /REVOKE ALL PRIVILEGES ON TABLE public\\.admin_sessions FROM haimechar_runtime/);
+  assert.match(migration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\\.admin_sessions TO haimechar_admin/);
+  assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
 });
