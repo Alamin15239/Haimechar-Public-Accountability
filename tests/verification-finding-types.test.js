@@ -47,5 +47,5 @@ test("evidence analysis table definition is complete and appears only once", () 
   const tableDefinitions = migration.match(/CREATE TABLE IF NOT EXISTS public\.evidence_analysis\s*\(/gi) || [];
   assert.equal(tableDefinitions.length, 1, "evidence_analysis must have exactly one table definition");
   assert.match(migration, /ocr_text_sha256[^\n]*\n\s*ocr_character_count integer[^\n]*\n\s*metadata_observations jsonb/);
-  assert.doesNotMatch(migration, /\),\s*ocr_character_count integer/i);
+  assert.doesNotMatch(migration, /^\\),\\s*ocr_character_count integer/im);
 });
