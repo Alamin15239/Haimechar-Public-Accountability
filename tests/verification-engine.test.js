@@ -29,6 +29,13 @@ test("flags future incident date as an inconsistency, not a false claim", () => 
   assert.match(findings[0].details, /requires administrator review/);
 });
 
+test("flags even a next-calendar-day incident date", () => {
+  const findings = buildDeterministicFindings({
+    report: { ...base, incident_date: "2026-12-22" }
+  });
+  assert.equal(findings[0].finding_type, "date_mismatch");
+});
+
 test("flags missing location as informational", () => {
   const findings = buildDeterministicFindings({
     report: { ...base, location_text: null }
