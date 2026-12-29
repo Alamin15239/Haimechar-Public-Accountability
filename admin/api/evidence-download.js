@@ -78,8 +78,12 @@ module.exports = async function handler(req, res) {
       redirect: "error"
     });
 
-    if (upstream.status === 404) return res.status(404).json({ error: "Evidence is no longer available" });
+    if (upstream.status === 404) {
+      if (upstream.body) await upstream.body.cancel().catch(() => {});
+      return res.status(404).json({ error: "Evidence is no longer available" });
+    }
     if (!upstream.ok || !upstream.body) {
+      if (upstream.body) await upstream.body.cancel().catch(() => {});
       console.error("Private evidence gateway returned status", upstream.status);
       return res.status(503).json({ error: "Evidence download is temporarily unavailable" });
     }
