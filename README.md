@@ -24,7 +24,7 @@ Schema migrations:
 - `006_ai_evidence_verification.sql`: admin-only verification run, finding, evidence-analysis and source-registry tables.
 - `007_report_submission_key.sql`: nullable, uniquely indexed `submission_key` so retried or double-submitted reports return the original receipt instead of creating duplicates.
 
-**Migration 007 status:** it has passed apply/rerun and permission checks on the disposable Neon rehearsal branch `rehearsal-migration-007-20261229`. It has **not** been applied to the production database. Do not apply it to production without explicit approval and the required release checks.
+**Migration 007 status:** it passed apply/rerun and permission checks on the disposable Neon rehearsal branch `rehearsal-migration-007-20261229`. After the user's explicit production-launch approval, it was applied to production Neon on 2026-12-29. The `submission_key` column and partial unique index were verified on production `main`; the runtime role has INSERT/SELECT and remains denied UPDATE/DELETE.
 
 Important tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
@@ -41,7 +41,7 @@ The public API uses the least-privilege runtime database role. The private admin
 
 ## Submission status and privacy
 
-The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but the **public form and report API remain closed** until a separate public-launch approval. `REPORT_INTAKE_PUBLIC_FORM_ENABLED` must remain unset/false until then. The browser keeps the form hidden, and `POST /api/reports` also rejects direct requests unless this same explicit launch flag is true. Server-side credentials may be preconfigured for readiness checks, but they do not open the report API or establish launch readiness.
+The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but the **public form and report API remain closed** until final live acceptance is complete. `REPORT_INTAKE_PUBLIC_FORM_ENABLED` remains unset/false until those checks pass. The browser keeps the form hidden, and `POST /api/reports` also rejects direct requests unless this same explicit launch flag is true. Server-side credentials may be preconfigured for readiness checks, but they do not open the report API or establish launch readiness.
 
 The browser asks `GET /api/config` and reveals the form only when the server answers `formExposed: true`, which requires the intake settings and the separate launch flag. With JavaScript disabled, a failed config request or a missing launch flag, the form stays hidden.
 
@@ -81,7 +81,7 @@ Pending evidence can be retried from the private admin case view. The admin-only
 
 ## Evidence retention and deletion
 
-Evidence objects and their database metadata are scheduled for deletion 90 days after `uploaded_at`. The daily Vercel Cron endpoint is `GET /api/evidence-retention`; it requires `CRON_SECRET`, deletes the private R2 object first, then deletes its metadata and writes an audit event. Failed storage or database operations are retried on a later run; batches are limited to 25 objects. Cloudflare R2 lifecycle rules independently expire objects under both `quarantine/` and `evidence/` after 90 days, covering orphaned objects without a database row. The gateway permits deletion of quarantine objects and only clean objects in the evidence namespace.
+Evidence objects and their database metadata are scheduled for deletion 90 days after `uploaded_at`. The daily Vercel Cron endpoint is `GET /api/evidence-retention`; it requires `CRON_SECRET`, deletes the private R2 object first, then deletes its metadata and writes an audit event. Failed storage or database operations are retried on a later run; batches are limited to 25 objects. Cloudflare R2 lifecycle rules independently expire objects under both `quarantine/` and `evidence/` after 90 days, covering orphaned objects without a database row. The gateway permits deletion of quarantine objects and promoted evidence objects only when R2 metadata confirms terminal `scanStatus=clean` or `scanStatus=rejected`; pending and unknown-status objects remain protected.
 
 Before enabling or changing the scheduled job, verify that a random `CRON_SECRET` of at least 32 characters is configured in the public Vercel project's Production environment. Never expose or commit it. The first production retention run still requires observation and audit verification; a configured cron or a healthy endpoint alone does not prove deletion behavior.
 
@@ -90,7 +90,7 @@ Early evidence deletion is available from the authenticated admin case view. The
 ## Verification status and release gates
 
 The following checks have been completed:
-- Migration 007 was applied and rerun safely on a disposable Neon rehearsal branch; runtime/admin permission boundaries were checked there.
+- Migration 007 was rehearsed on a disposable Neon branch, then applied to production after explicit approval; the production column/index and runtime role permissions were verified.
 - A synthetic database workflow on that branch verified report/audit/upload-session creation, upload-slot reservation, simulated clean metadata transition, admin readback and runtime denial of review-status updates. This was a database-level simulation, not a live R2 upload or Bouncer scan.
 - GitHub Actions application validation and evidence-security checks passed on the current `main` history.
 - The evidence-security workflow runs local/mocked scanner, upload lifecycle, gateway policy, rescan, cleanup and administrator download tests. It no longer calls Bouncer's external usage endpoint or requires `BOUNCER_API_KEY` in CI.
@@ -103,7 +103,7 @@ Still outstanding before public launch:
 - Verify the deployed gateway and production integration as part of that controlled acceptance.
 - Review obsolete ClamAV environment variables and the old scanner project; remove them only after confirming they are unused and supported deletion controls are available.
 
-**Safety boundaries:** do not apply migration 007 to production, run a live R2/Bouncer test, change production secrets/flags, trigger a Vercel deployment, or enable the public intake form without the specific required approval. Do not announce public availability or invite submissions until the acceptance gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Human review remains necessary: automated findings are leads, not truth or fraud verdicts.
+**Safety boundaries:** production deployment and public launch have been approved, but the public intake flag must stay off until the remaining live acceptance gates pass. Do not expose secrets, bypass admin SSO, or treat automated findings as proof of wrongdoing. Do not announce public availability or invite submissions until the acceptance gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Human review remains necessary: automated findings are leads, not truth or fraud verdicts.
 
 The site is an independent citizen initiative, not a government body or official Anti-Corruption Commission intake channel. It is not an emergency or law-enforcement service. For urgent or formal complaints, use the relevant official authority's own reporting channel.
 
