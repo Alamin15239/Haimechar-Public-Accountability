@@ -34,8 +34,8 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 
 ## Email release gate
 
-- Citizen Citizen email verification and email-based password reset are implemented on the feature branch; they require migration 011 and successful isolated Resend acceptance before release. The dispatcher must remain dormant until verification tokens, single-use password-reset tokens, and their isolated tests are complete.
-- The email outbox migration must be rehearsed on an isolated Neon branch. Do not apply it to production as part of this feature branch.
+- Citizen email verification and email-based password reset are implemented on the feature branch. Migration 011 and isolated Resend acceptance are required before release; keep the dispatcher disabled until that acceptance passes.
+- Migrations 010 and 011 must be rehearsed in order on an isolated Neon branch. Do not apply them to production as part of this feature branch.
 
 ## Not yet enabled
 
