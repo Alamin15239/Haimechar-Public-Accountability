@@ -1,4 +1,5 @@
 name: Citizen HTTP handler tests
+# Covers route-handler contracts and citizen session lifecycle with mocked database access.
 
 on:
   push:
