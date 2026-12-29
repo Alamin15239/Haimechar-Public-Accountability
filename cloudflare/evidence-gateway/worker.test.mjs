@@ -105,7 +105,7 @@ test("download rejects quarantine keys and promotion rejects evidence keys", asy
   assert.equal(promote.status, 400);
 });
 
-test("delete only removes quarantined objects and verified clean evidence", async () => {
+test("delete only removes quarantined objects and terminal clean or rejected evidence", async () => {
   const bucket = new MemoryBucket();
   const cleanKey = "evidence/" + ID;
   const pendingKey = "evidence/11111111-2222-4333-8444-555555555555";
@@ -207,4 +207,29 @@ test("promotion retry confirms an already-promoted clean object when quarantine 
   assert.equal(result.contentType, "application/pdf");
   assert.equal(result.alreadyPromoted, true);
   assert.equal(bucket.items.has("quarantine/" + ID), false);
+});
+
+
+test("rejected promoted evidence can be purged but pending promoted evidence remains protected", async () => {
+  const bucket = new MemoryBucket();
+  const rejectedKey = "evidence/" + ID;
+  const pendingKey = "evidence/11111111-2222-4333-8444-555555555555";
+  await bucket.put(rejectedKey, encoder.encode("rejected"), {
+    customMetadata: { scanStatus: "rejected" }
+  });
+  await bucket.put(pendingKey, encoder.encode("pending"), {
+    customMetadata: { scanStatus: "pending" }
+  });
+
+  const rejected = await worker.fetch(request("/delete", "DELETE", {
+    objectKey: rejectedKey
+  }), env(bucket));
+  assert.equal(rejected.status, 200);
+  assert.equal(bucket.items.has(rejectedKey), false);
+
+  const pending = await worker.fetch(request("/delete", "DELETE", {
+    objectKey: pendingKey
+  }), env(bucket));
+  assert.equal(pending.status, 409);
+  assert.equal(bucket.items.has(pendingKey), true);
 });
