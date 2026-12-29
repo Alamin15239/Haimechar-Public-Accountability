@@ -107,7 +107,7 @@ module.exports = async function handler(req, res) {
 
     const rawName = String(evidence.original_filename || "evidence-" + id);
     const filename = rawName
-      .replace(/[\\r\\n"]/g, "_")
+      .replace(/[\r\n"]/g, "_")
       .replace(/[^A-Za-z0-9._-]/g, "_")
       .slice(0, 120) || "evidence-" + id;
 
