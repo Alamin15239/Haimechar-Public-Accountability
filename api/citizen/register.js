@@ -23,9 +23,9 @@ module.exports=async function(req,res){
   const rows=await sql`INSERT INTO public.citizen_accounts(email,display_name,password_hash)
    VALUES(${email},${name||null},${passwordHash(password)}) RETURNING id,email,display_name`;
   const citizen=rows[0];
-  for(const code of recoveryCodes){
-   await sql`INSERT INTO public.citizen_recovery_codes(code_hash,citizen_id) VALUES(${hashSecret(code)},${citizen.id})`;
-  }
+  const recoveryHashes=recoveryCodes.map(hashSecret);
+  await sql`INSERT INTO public.citizen_recovery_codes(code_hash,citizen_id)
+   SELECT code_hash,${citizen.id} FROM unnest(${recoveryHashes}::text[]) AS code_hash`;
   const token=await createSession(sql,citizen.id);setCookie(res,token);
   return res.status(201).json({created:true,citizen:{id:citizen.id,email:citizen.email,name:citizen.display_name},recoveryCodes,emailVerified:false,
    notice:"Save these recovery codes now. They are shown only once. Email is not verified, so email notifications are not active yet."});
