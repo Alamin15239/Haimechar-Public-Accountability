@@ -36,7 +36,7 @@ The Vercel projects use sensitive server-side database environment variables. Th
 
 ## Submission status and privacy
 
-The public submission form and evidence uploads remain intentionally disabled in production. The submission API requires all of the following before it can accept a report:
+The public submission form is not currently exposed. Server-side intake and evidence components have been configured, but the complete public submission and evidence workflow still requires end-to-end acceptance testing. The submission API requires all of the following before it can accept a report:
 - Explicit `REPORT_INTAKE_ENABLED=true`.
 - Cloudflare Turnstile site and secret keys, with server-side hostname verification.
 - A server-only `RATE_LIMIT_HMAC_SECRET` (at least 32 bytes).
@@ -69,15 +69,15 @@ Early evidence deletion is available from the authenticated admin case view. The
 
 The latest recorded production commit at this documentation revision is `3f477d413e8ca835ff2f7c1181fc30a590179a72`. Both public and admin Vercel production deployments for that commit were reported READY. GitHub Actions security checks passed, including Bouncer API-key and usage verification; application validation also passed. These checks do not constitute a live end-to-end evidence-flow test.
 
-The public Vercel project has a production `BOUNCER_API_KEY`; the key is stored as a sensitive environment variable and must never be printed or committed. The production `EVIDENCE_UPLOAD_ENABLED` flag remains `false`.
+The public Vercel project has a production `BOUNCER_API_KEY`; the key is stored as a sensitive environment variable and must never be printed or committed. The production intake and evidence feature flags have been enabled for controlled validation. This does not mean the public submission and upload workflow has passed end-to-end testing.
 
-Outstanding before enabling intake or uploads:
+Outstanding before public launch:
 - Observe the first scheduled retention run and verify its deletion/audit behavior against eligible records; the cron deployment and production secret are configured.
 - Complete a safe end-to-end test from upload through Bouncer, private quarantine, clean promotion and authenticated admin download.
 - Independently verify the deployed gateway health and production integration.
 - Review and remove obsolete ClamAV environment variables and the old scanner project only after confirming they are unused and supported deletion controls are available.
 
-Do not enable public intake or evidence uploads until these gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Do not collect allegations or personal information until restricted administrator access, access revocation, retention and deletion procedures, abuse protection and notification controls are ready.
+Do not announce public availability or invite submissions until these gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Do not collect allegations or personal information until restricted administrator access, access revocation, retention and deletion procedures, abuse protection and notification controls are ready.
 
 The site is an independent citizen initiative, not a government body or official Anti-Corruption Commission intake channel. It is not an emergency or law-enforcement service. For urgent or formal complaints, use the relevant official authority's own reporting channel.
 
