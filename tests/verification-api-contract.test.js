@@ -1,0 +1,43 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const endpoint = read("admin/api/verification.js");
+const schema = read("db/migrations/001_initial_schema.sql");
+const privileges = read("db/migrations/004_runtime_least_privilege.sql");
+const verificationMigration = read("db/migrations/006_ai_evidence_verification.sql");
+
+test("verification endpoint requires configured administrator authentication for both methods", () => {
+  assert.match(endpoint, /if \(!config\(\)\) return res\.status\(503\)/);
+  assert.match(endpoint, /const actor = requireAdmin\(req, res\);\s*if \(!actor\) return;/);
+  assert.match(endpoint, /\[\"GET\", \"POST\"\]/);
+});
+
+test("verification writes enforce the configured origin before creating a run", () => {
+  const runHandler = endpoint.slice(endpoint.indexOf("async function runVerification"), endpoint.indexOf("async function readFindings"));
+  assert.match(runHandler, /if \(!originAllowed\(req\)\) return res\.status\(403\)/);
+  assert.ok(runHandler.indexOf("originAllowed(req)") < runHandler.indexOf("INSERT INTO public.report_verification_runs"));
+});
+
+test("verification audit event uses the existing report_events schema and admin grants", () => {
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS public\.report_events[\s\S]*?actor_id text[\s\S]*?event_type text[\s\S]*?note text/);
+  assert.match(endpoint, /INSERT INTO public\.report_events\(report_id,actor_id,event_type,note\)/);
+  assert.match(privileges, /GRANT SELECT, INSERT ON TABLE public\.report_events TO haimechar_admin/);
+});
+
+test("verification tables grant the admin role read and write access under RLS", () => {
+  for (const table of ["report_verification_runs", "report_verification_findings", "evidence_analysis", "verification_sources"]) {
+    assert.match(verificationMigration, new RegExp("ALTER TABLE public\\." + table + " ENABLE ROW LEVEL SECURITY"));
+    assert.match(verificationMigration, new RegExp("GRANT SELECT, INSERT, UPDATE ON public\\." + table + " TO haimechar_admin"));
+  }
+});
+
+test("verification endpoint never updates a report truth or publication status", () => {
+  assert.doesNotMatch(endpoint, /UPDATE public\.reports/);
+  assert.match(endpoint, /decision: \"human_review_required\"/);
+});
