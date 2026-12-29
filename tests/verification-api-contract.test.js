@@ -41,3 +41,16 @@ test("verification endpoint never updates a report truth or publication status",
   assert.doesNotMatch(endpoint, /UPDATE public\.reports/);
   assert.match(endpoint, /decision: \"human_review_required\"/);
 });
+
+test("audit logging happens before completion so audit failures cannot leave a completed run", () => {
+  const auditWrite = endpoint.indexOf("INSERT INTO public.report_events");
+  const completeWrite = endpoint.indexOf("SET status='completed'");
+  assert.ok(auditWrite >= 0 && completeWrite > auditWrite);
+  assert.match(endpoint, /WHERE id=\$\{runId\} AND status='running'[\s\S]*?RETURNING id/);
+  assert.match(endpoint, /if \(!completedRows\.length\) throw new Error/);
+});
+
+test("GET findings are scoped to the newest run shown by the admin interface", () => {
+  const readHandler = endpoint.slice(endpoint.indexOf("async function readFindings"), endpoint.indexOf("module.exports"));
+  assert.match(readHandler, /AND run_id=\([\s\S]*?ORDER BY created_at DESC LIMIT 1/);
+});
