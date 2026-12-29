@@ -22,7 +22,7 @@ test("verification email queues a one-time token link while passing only its has
  const digest=calls[0].values[2];
  assert.match(digest,/^[a-f0-9]{64}$/);
  const text=calls[1].values[3];
- const link=text.match(/https:\/\/portal\\.example\\.test\/account\\.html#verify=([A-Za-z0-9_-]{43})/);
+ const link=text.match(/https:\/\/portal\.example\.test\/account\.html#verify=([A-Za-z0-9_-]{43})/);
  assert.ok(link,"email contains a fragment-based verification link");
  assert.equal(crypto.createHash("sha256").update(link[1]).digest("hex"),digest);
  assert.equal(calls[1].values[1],"citizen_verification");
