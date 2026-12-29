@@ -54,6 +54,24 @@ async function runVerification(req, res, actor) {
     const findings = buildDeterministicFindings({
       report: reports[0], evidence, duplicateEvidence, similarReports
     });
+    // Recover abandoned runs after 15 minutes. The migration's partial unique
+    // index below guarantees that only one active run can exist per report.
+    // Audit recovery in the same statement so a failed audit write rolls back it.
+    await sql`
+      WITH stale_runs AS (
+        UPDATE public.report_verification_runs
+        SET status='failed', completed_at=now(),
+            summary='Previous verification run exceeded the 15-minute execution window and was closed for recovery.'
+        WHERE report_id=${reportId} AND status='running'
+          AND started_at < now() - interval '15 minutes'
+        RETURNING id
+      )
+      INSERT INTO public.report_events(report_id,actor_id,event_type,note)
+      SELECT ${reportId},${actor.email},'ai_verification_stale_run_recovered',
+        'Closed abandoned verification run ' || id::text || ' after the 15-minute execution window.'
+      FROM stale_runs
+    `;
+
     const runRows = await sql`
       INSERT INTO public.report_verification_runs
         (report_id,status,engine_version,requested_by,started_at)
@@ -108,6 +126,9 @@ async function runVerification(req, res, actor) {
       } catch (statusError) {
         console.error("Could not mark verification run failed:", statusError?.message || "unknown error");
       }
+    }
+    if (error?.code === "23505") {
+      return res.status(409).json({ error: "A verification run is already active for this report. Refresh the results before trying again." });
     }
     console.error("Admin verification run failed:", error?.message || "unknown error");
     return res.status(503).json({ error: "Verification could not be completed; no report decision was changed." });
