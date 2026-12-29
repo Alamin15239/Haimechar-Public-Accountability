@@ -34,9 +34,9 @@ function makeSql(row, events = []) {
       : query.includes("SET scan_claim_token = NULL") ? "release"
       : "delete-and-audit");
     if (calls === 1) return [row];
-    assert.ok(values.includes(ID));
     if (query.includes("SET scan_claim_token = gen_random_uuid")) return [{ scan_claim_token: "claim-token" }];
-    return [{ report_id: REPORT_ID }];
+    if (query.includes("DELETE FROM public.evidence_files")) return [{ report_id: REPORT_ID }];
+    return [];
   };
   sql.calls = () => calls;
   sql.queries = queries;
@@ -113,6 +113,7 @@ test("expired evidence deletes both namespaces before metadata and audit", async
   assert.match(sql.queries[0], /retry_candidates/);
   assert.match(sql.queries[0], /LIMIT 12/);
   assert.equal(sql.queries[0].split("LIMIT ?").length - 1, 2);
+  assert.match(sql.queries[0], /scan_claimed_at IS NULL/);
 });
 
 test("already-missing objects are accepted as idempotent deletion success", async () => {
@@ -173,10 +174,13 @@ test("malformed or mismatched storage keys are never sent to gateway", async () 
 
 test("database failure after storage deletion is reported and retry-safe", async () => {
   let calls = 0;
-  const sql = async () => {
+  const sql = async strings => {
     calls += 1;
+    const query = strings.join("?");
     if (calls === 1) return [candidate()];
-    throw new Error("synthetic database failure");
+    if (query.includes("SET scan_claim_token = gen_random_uuid")) return [{ scan_claim_token: "claim-token" }];
+    if (query.includes("DELETE FROM public.evidence_files")) throw new Error("synthetic database failure");
+    return [];
   };
   let deletes = 0;
   const result = await deleteExpiredEvidence({
@@ -185,7 +189,7 @@ test("database failure after storage deletion is reported and retry-safe", async
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
   assert.equal(deletes, 2);
-  assert.equal(calls, 3);
+  assert.equal(calls, 5);
 });
 
 test("gateway deletion with a successful HTTP status but invalid JSON is not accepted", async () => {
@@ -195,7 +199,7 @@ test("gateway deletion with a successful HTTP status but invalid JSON is not acc
     fetchImpl: async () => new Response("not-json", { status: 200 })
   });
   assert.deepEqual(result, { examined: 1, deleted: 0, failed: 1 });
-  assert.equal(sql.calls(), 2);
+  assert.equal(sql.calls(), 4);
 });
 
 
@@ -212,7 +216,9 @@ test("retention processes records with bounded concurrency of five", async () =>
   let sqlCalls = 0;
   const sql = async () => {
     sqlCalls += 1;
-    return sqlCalls === 1 ? rows : [{ report_id: REPORT_ID }];
+    if (sqlCalls === 1) return rows;
+    if (sqlCalls % 2 === 0) return [{ scan_claim_token: "claim-token" }];
+    return [{ report_id: REPORT_ID }];
   };
   let active = 0;
   let maximum = 0;
