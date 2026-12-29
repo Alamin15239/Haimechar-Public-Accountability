@@ -20,6 +20,7 @@ Schema migrations:
 - `db/migrations/003_report_upload_sessions.sql`: hashed, short-lived, report-bound upload capabilities.
 - `db/migrations/004_runtime_least_privilege.sql`: converges existing and fresh databases on least-privilege runtime/admin grants and command-specific row-level security policies; also creates the admin sign-in throttle table.
 - `db/migrations/005_evidence_rescan_claims.sql`: adds expiring administrator rescan claims and the minimum admin update permission needed to prevent concurrent rescans.
+- `db/migrations/006_ai_evidence_verification.sql`: adds admin-only verification run, finding, evidence-analysis and source-registry tables with row-level security.
 
 Tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
@@ -67,7 +68,7 @@ Early evidence deletion is available from the authenticated admin case view. The
 
 ## Current verification and outstanding gates
 
-The latest recorded production commit at this documentation revision is `3f477d413e8ca835ff2f7c1181fc30a590179a72`. Both public and admin Vercel production deployments for that commit were reported READY. GitHub Actions security checks passed, including Bouncer API-key and usage verification; application validation also passed. These checks do not constitute a live end-to-end evidence-flow test.
+The latest recorded production commit at this documentation revision is `e243dbb53a0bba958699765042734ee93eeec60d`. Both public and admin Vercel production deployments for that commit were reported READY. GitHub Actions security checks passed, including Bouncer API-key and usage verification; application validation also passed. These checks do not constitute a live end-to-end evidence-flow test.
 
 The public Vercel project has a production `BOUNCER_API_KEY`; the key is stored as a sensitive environment variable and must never be printed or committed. The production intake and evidence feature flags have been enabled for controlled validation. This does not mean the public submission and upload workflow has passed end-to-end testing.
 
