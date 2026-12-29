@@ -26,7 +26,7 @@ function createReportUpdateHandler(dependencies = {}) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Method not allowed" }); }
     if (!configImpl(env)) return res.status(503).json({ error: "Administrator access is not configured" });
-    const actor = requireAdminImpl(req, res, env); if (!actor) return;
+    const actor = await requireAdminImpl(req, res, env); if (!actor) return;
     if (!originAllowedImpl(req, env)) return res.status(403).json({ error: "Origin not allowed" });
 
     const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
