@@ -52,5 +52,7 @@ test("audit logging happens before completion so audit failures cannot leave a c
 
 test("GET findings are scoped to the newest run shown by the admin interface", () => {
   const readHandler = endpoint.slice(endpoint.indexOf("async function readFindings"), endpoint.indexOf("module.exports"));
-  assert.match(readHandler, /AND run_id=\([\s\S]*?ORDER BY created_at DESC LIMIT 1/);
+  assert.match(readHandler, /ORDER BY created_at DESC, id DESC LIMIT 10/);
+  assert.match(readHandler, /AND run_id=\([\s\S]*?ORDER BY created_at DESC, id DESC LIMIT 1/);
+  assert.match(readHandler, /ORDER BY created_at DESC, id DESC LIMIT 150/);
 });
