@@ -9,8 +9,6 @@ module.exports=async function(req,res){
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
   return res.status(400).json({error:"A valid report reference is required."});
  const gatewayUrl=process.env.R2_UPLOAD_GATEWAY_URL,gatewaySecret=process.env.R2_UPLOAD_GATEWAY_SECRET;
- if(!validateGatewayUrl(gatewayUrl)||typeof gatewaySecret!=="string"||gatewaySecret.length<32)
-  return res.status(503).json({error:"Secure evidence deletion is not configured. No report data was removed."});
  let sql,claimed=[];
  try{
   sql=neon(process.env.DATABASE_URL);
@@ -27,6 +25,11 @@ module.exports=async function(req,res){
    return res.status(409).json({error:"Evidence is currently being scanned or processed. Try again shortly; the report was not deleted."});
   }
   claimed=evidence;
+  if(evidence.length&&(!validateGatewayUrl(gatewayUrl)||typeof gatewaySecret!=="string"||gatewaySecret.length<32)){
+   for(const item of evidence)await sql`UPDATE public.evidence_files SET scan_claim_token=NULL,scan_claimed_at=NULL WHERE id=${item.id} AND scan_claim_token=${item.scan_claim_token}`;
+   claimed=[];
+   return res.status(503).json({error:"Secure evidence deletion is not configured. No report data was removed."});
+  }
   for(const item of evidence){
    if(item.storage_key!=="quarantine/"+item.id&&item.storage_key!=="evidence/"+item.id)
     throw new Error("Evidence storage key did not match its record");
