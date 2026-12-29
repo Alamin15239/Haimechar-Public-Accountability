@@ -120,6 +120,10 @@ test("clean evidence is quarantined, recorded, scanned, promoted, committed, the
   assert.equal(res.body.accepted, true);
   assert.equal(res.body.scanStatus, "clean");
   assert.deepEqual(h.calls.map(call => call.path), ["/upload", "/promote", "/delete"]);
+  for (const call of h.calls) {
+    assert.equal(call.init.cache, "no-store");
+    assert.equal(call.init.redirect, "error");
+  }
   assert.equal(h.sql.calls.length, 2);
   assert.ok(h.sql.calls[0].query.includes("INSERT INTO public.evidence_files"));
   assert.ok(h.sql.calls[1].query.includes("UPDATE public.evidence_files"));

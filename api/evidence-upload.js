@@ -33,7 +33,9 @@ function createEvidenceUploadHandler(dependencies = {}) {
     const base = env.R2_UPLOAD_GATEWAY_URL.replace(/\/+$/, "");
     return fetchImpl(base + path, {
       ...options,
-      signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
+      signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
+      cache: "no-store",
+      redirect: "error"
     });
   }
 
