@@ -1,0 +1,102 @@
+"use strict";
+
+const { neon } = require("@neondatabase/serverless");
+const { requireAdmin, config, originAllowed } = require("./_lib/auth");
+const { buildDeterministicFindings } = require("./_lib/verification-engine");
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+  if (!config()) return res.status(503).json({ error: "Administrator access is not configured" });
+  const actor = requireAdmin(req, res);
+  if (!actor) return;
+  if (!originAllowed(req)) return res.status(403).json({ error: "Origin not allowed" });
+
+  const reportId = String(req.body?.reportId || "");
+  if (!UUID.test(reportId)) return res.status(400).json({ error: "A valid report reference is required" });
+
+  try {
+    const sql = neon(process.env.ADMIN_DATABASE_URL);
+    const reports = await sql`
+      SELECT id,title,description,location_text,incident_date,submitted_at
+      FROM public.reports WHERE id=${reportId} LIMIT 1
+    `;
+    if (!reports.length) return res.status(404).json({ error: "Report not found" });
+
+    const evidence = await sql`
+      SELECT id AS evidence_id,report_id,sha256_hex,scan_status
+      FROM public.evidence_files WHERE report_id=${reportId}
+      ORDER BY uploaded_at DESC LIMIT 50
+    `;
+    const hashes = [...new Set(evidence.map(item => item.sha256_hex).filter(Boolean))];
+    let duplicateEvidence = [];
+    if (hashes.length) {
+      duplicateEvidence = await sql`
+        SELECT current.id AS evidence_id, other.report_id AS related_report_id
+        FROM public.evidence_files current
+        JOIN public.evidence_files other
+          ON other.sha256_hex=current.sha256_hex AND other.id<>current.id
+        WHERE current.report_id=${reportId}
+          AND current.sha256_hex = ANY(${hashes})
+        LIMIT 100
+      `;
+    }
+    const similarReports = await sql`
+      SELECT id,title,description FROM public.reports
+      WHERE id<>${reportId}
+        AND (lower(trim(title))=lower(trim(${reports[0].title}))
+          OR lower(trim(description))=lower(trim(${reports[0].description})))
+      ORDER BY submitted_at DESC LIMIT 20
+    `;
+
+    const findings = buildDeterministicFindings({
+      report: reports[0], evidence, duplicateEvidence, similarReports
+    });
+    const runRows = await sql`
+      INSERT INTO public.report_verification_runs
+        (report_id,status,engine_version,requested_by,started_at)
+      VALUES (${reportId},'running','rules-v1',${actor.email},now())
+      RETURNING id
+    `;
+    const runId = runRows[0].id;
+
+    for (const finding of findings) {
+      await sql`
+        INSERT INTO public.report_verification_findings
+          (run_id,report_id,evidence_id,finding_type,severity,confidence,title,details,related_report_id)
+        VALUES (
+          ${runId},${reportId},${finding.evidence_id || null},${finding.finding_type},
+          ${finding.severity},${finding.confidence},${finding.title},${finding.details},
+          ${finding.related_report_id || null}
+        )
+      `;
+    }
+
+    await sql`
+      UPDATE public.report_verification_runs
+      SET status='completed',completed_at=now(),
+          summary=${findings.length + " review finding(s); no automated truth determination was made."}
+      WHERE id=${runId}
+    `;
+    await sql`
+      INSERT INTO public.report_events(report_id,actor_id,event_type,note)
+      VALUES (${reportId},${actor.email},'ai_verification_run',
+        ${"Deterministic verification checks completed. Findings: " + findings.length + ". Human review required; no automated false/true verdict."})
+    `;
+    return res.status(200).json({
+      completed: true, runId, findingsCount: findings.length,
+      decision: "human_review_required"
+    });
+  } catch (error) {
+    console.error("Admin verification run failed:", error?.message || "unknown error");
+    return res.status(503).json({ error: "Verification could not be completed; no report decision was changed." });
+  }
+};
