@@ -17,7 +17,7 @@ module.exports=async function(req,res){
   const sql=neon(process.env.DATABASE_URL),fp=fingerprint(email,req,process.env);
   const limits=await sql`WITH cleanup AS (DELETE FROM public.citizen_auth_attempts WHERE attempted_at<now()-interval '24 hours' RETURNING id),
    inserted AS (INSERT INTO public.citizen_auth_attempts(fingerprint) VALUES(${fp}) RETURNING id)
-   SELECT count(*)::int AS attempts FROM public.citizen_auth_attempts WHERE fingerprint=${fp} AND attempted_at>now()-interval '15 minutes'`;
+   SELECT (SELECT count(*)::int FROM public.citizen_auth_attempts WHERE fingerprint=${fp} AND attempted_at>now()-interval '15 minutes')+1 AS attempts FROM inserted`;
   if((limits[0]?.attempts||0)>8)return res.status(429).json({error:"Too many account attempts. Try again later."});
   const recoveryCodes=createRecoveryCodes(8);
   const rows=await sql`INSERT INTO public.citizen_accounts(email,display_name,password_hash)
