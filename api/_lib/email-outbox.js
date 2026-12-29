@@ -64,6 +64,9 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
     if (!configured(env)) throw Object.assign(new Error("Resend is not configured"), { code: "email_not_configured" });
     if (!env.ADMIN_DATABASE_URL) throw Object.assign(new Error("Email database is not configured"), { code: "email_database_not_configured" });
     const sql = neonImpl(env.ADMIN_DATABASE_URL);
+    await sql`UPDATE public.email_outbox SET status=CASE WHEN attempt_count >= ${MAX_ATTEMPTS} THEN 'dead' ELSE 'failed' END,
+      next_attempt_at=now(), last_error_code='dispatch_timeout', updated_at=now()
+      WHERE status='sending' AND updated_at < now()-interval '10 minutes'`;
     const claimed = await sql`WITH candidates AS (
       SELECT id FROM public.email_outbox WHERE status IN ('queued','failed')
         AND next_attempt_at <= now() AND attempt_count < ${MAX_ATTEMPTS}
