@@ -23,7 +23,8 @@ test("migrations remain ordered and the replay-protection migration follows 006"
   assert.equal(files[index - 2], "007_report_submission_key.sql");
   assert.equal(files[index - 1], "008_admin_session_revocation.sql");
   assert.equal(files[index + 1], "010_resend_email_outbox.sql");
-  assert.equal(files.at(-1), "010_resend_email_outbox.sql");
+  assert.equal(files[index + 2], "011_citizen_email_tokens.sql");
+  assert.equal(files.at(-1), "011_citizen_email_tokens.sql");
 });
 
 test("the submission key column and its unique index are idempotent and nullable", () => {
@@ -69,4 +70,22 @@ test("citizen migration adds private ownership, sessions, recovery and deletion 
   assert.match(citizen, /CREATE OR REPLACE FUNCTION public\.delete_citizen_report/);
   assert.match(citizen, /SECURITY DEFINER/);
   assert.match(citizen, /GRANT EXECUTE ON FUNCTION public\.delete_citizen_report/);
+});
+
+test("citizen email migration stores only token hashes and exposes narrowly scoped queue functions", () => {
+  const email = read("db/migrations/011_citizen_email_tokens.sql");
+  assert.match(email, /CREATE TABLE IF NOT EXISTS public\\.citizen_email_tokens/);
+  assert.match(email, /token_hash text NOT NULL UNIQUE/);
+  assert.match(email, /expires_at timestamptz NOT NULL/);
+  assert.match(email, /consumed_at timestamptz/);
+  assert.match(email, /FOR UPDATE/);
+  assert.match(email, /interval '24 hours'/);
+  assert.match(email, /interval '30 minutes'/);
+  assert.match(email, /CREATE OR REPLACE FUNCTION public\\.issue_citizen_email_token/);
+  assert.match(email, /CREATE OR REPLACE FUNCTION public\\.enqueue_citizen_auth_email/);
+  assert.match(email, /SECURITY DEFINER/g);
+  assert.match(email, /GRANT EXECUTE ON FUNCTION public\\.issue_citizen_email_token/);
+  assert.match(email, /GRANT EXECUTE ON FUNCTION public\\.enqueue_citizen_auth_email/);
+  assert.match(email, /REVOKE ALL PRIVILEGES ON public\\.citizen_email_tokens FROM PUBLIC/);
+  assert.doesNotMatch(email, /GRANT .* ON TABLE public\\.email_outbox TO haimechar_runtime/i);
 });
