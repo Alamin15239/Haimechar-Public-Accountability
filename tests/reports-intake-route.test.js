@@ -124,6 +124,7 @@ test("rejects direct API submissions until the separate public-launch flag is tr
     const res = await handler(makeRequest(), makeContext());
     assert.equal(res.statusCode, 503, String(launchFlag));
     assert.equal(res.body.code, "intake_disabled");
+    assert.equal(res.body.error, "Public report intake is not open yet.");
     assert.equal(calls.length, 0, "closed API must not call Turnstile, rate-limit storage or the database");
   }
 });
