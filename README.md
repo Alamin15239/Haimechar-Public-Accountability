@@ -111,7 +111,7 @@ No real cases, statistics, officials, partners or endorsements are included. Pub
 
 ## Transactional email (Resend)
 
-Haimchar currently queues report-status notification email for citizen accounts whose email address has been verified. Application code writes messages to the private PostgreSQL `email_outbox`; an authenticated Vercel Cron endpoint dispatches them through the Resend API. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
+Haimchar queues report-status notification email for citizen accounts whose email address has been verified. The public application can enqueue through the admin review workflow, but it has no email-dispatch endpoint and no Resend credential. The private admin Vercel project runs the authenticated `/api/email-dispatch` cron using its private `ADMIN_DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
 
 Email verification and email-based password reset are not implemented yet. Account recovery currently uses one-time recovery codes shown at registration; users must save them securely.
 
@@ -119,10 +119,6 @@ Migration `010_resend_email_outbox.sql` creates the outbox. It is included in th
 
 Configure these Vercel environment variables on the appropriate public/admin deployment environments before enabling delivery:
 
-- `RESEND_API_KEY`: a server-side Resend API key with sending permission for the verified domain.
-- `EMAIL_FROM`: a sender address on the verified Resend domain, optionally with a display name (for example, `Haimchar <noreply@example.org>`).
-- `EMAIL_REPLY_TO`: optional monitored reply address.
-- `ADMIN_DATABASE_URL`: the least-privilege admin database connection used by the private email queue.
-- `CRON_SECRET`: a long random secret used to authenticate `/api/email-dispatch`.
+- `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `CRON_SECRET`: private admin Vercel project only. Use `Haimchar <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
 
-Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `vercel.json`; no production deployment or database migration is performed by this feature branch.
+Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `admin/vercel.json`; no production deployment or database migration is performed by this feature branch.
