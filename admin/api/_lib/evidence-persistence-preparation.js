@@ -46,13 +46,13 @@ function validateSourceUrl(value) {
 }
 
 // Pure preparation only: no SQL execution, database access, or persistence side effects.
-function prepareEvidenceFindingRows({ runId, batch, allowedEvidenceIds }) {
+function prepareEvidenceFindingRows({ runId, batch, trustedReportId, allowedEvidenceIds }) {
   const safeRunId = requireUuid(runId, "runId");
   if (!batch || typeof batch !== "object" || Array.isArray(batch)
       || batch.reviewOnly !== true || !Array.isArray(batch.findings)) {
     throw new TypeError("A review-only adapter batch is required");
   }
-  const allowedBatchFields = new Set(["report_id", "findings", "findingCount", "reviewOnly"]);\n  for (const key of Object.keys(batch)) {\n    if (!allowedBatchFields.has(key)) throw new TypeError("Unrecognized batch field: " + key);\n  }\n  if (batch.findingCount != null && batch.findingCount !== batch.findings.length) {\n    throw new TypeError("findingCount does not match the findings array");\n  }\n  const reportId = requireUuid(batch.report_id, "report_id");
+  const allowedBatchFields = new Set(["report_id", "findings", "findingCount", "reviewOnly"]);\n  for (const key of Object.keys(batch)) {\n    if (!allowedBatchFields.has(key)) throw new TypeError("Unrecognized batch field: " + key);\n  }\n  if (batch.findingCount != null && batch.findingCount !== batch.findings.length) {\n    throw new TypeError("findingCount does not match the findings array");\n  }\n  const reportId = requireUuid(batch.report_id, "report_id");\n  const trustedId = requireUuid(trustedReportId, "trustedReportId");\n  if (reportId !== trustedId) throw new RangeError("Batch report_id does not match the trusted report");
   if (!Array.isArray(allowedEvidenceIds) || allowedEvidenceIds.length < 1
       || allowedEvidenceIds.length > 50) {
     throw new RangeError("allowedEvidenceIds must contain between 1 and 50 IDs");
