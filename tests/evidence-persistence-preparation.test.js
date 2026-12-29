@@ -20,7 +20,7 @@ const makeBatch = (findings = [finding]) => ({
 
 test("prepares minimal migration-compatible rows without database side effects", () => {
   const result = prepareEvidenceFindingRows({
-    runId, batch: makeBatch(), allowedEvidenceIds: [evidenceId]
+    runId, trustedReportId: reportId, batch: makeBatch(), allowedEvidenceIds: [evidenceId]
   });
   assert.equal(result.reviewOnly, true);
   assert.equal(result.rowCount, 1);
@@ -36,29 +36,29 @@ test("prepares minimal migration-compatible rows without database side effects",
 
 test("rejects findings outside the migration allowlist", () => {
   assert.throws(() => prepareEvidenceFindingRows({
-    runId, batch: makeBatch([{ ...finding, finding_type: "fraud_verdict" }]),
+    runId, trustedReportId: reportId, batch: makeBatch([{ ...finding, finding_type: "fraud_verdict" }]),
     allowedEvidenceIds: [evidenceId]
   }), /Unsupported migration finding_type/);
 });
 
-test("rejects report or evidence ownership mismatches", () => {
+test("requires the batch report to match the caller trusted report", () => {\n  assert.throws(() => prepareEvidenceFindingRows({\n    runId, trustedReportId: otherEvidenceId, batch: makeBatch(),\n    allowedEvidenceIds: [evidenceId]\n  }), /trusted report/);\n});\n\ntest("rejects report or evidence ownership mismatches", () => {
   assert.throws(() => prepareEvidenceFindingRows({
-    runId, batch: makeBatch([{ ...finding, report_id: otherEvidenceId }]),
+    runId, trustedReportId: reportId, batch: makeBatch([{ ...finding, report_id: otherEvidenceId }]),
     allowedEvidenceIds: [evidenceId]
   }), /does not match/);
   assert.throws(() => prepareEvidenceFindingRows({
-    runId, batch: makeBatch([{ ...finding, evidence_id: otherEvidenceId }]),
+    runId, trustedReportId: reportId, batch: makeBatch([{ ...finding, evidence_id: otherEvidenceId }]),
     allowedEvidenceIds: [evidenceId]
   }), /outside the trusted/);
 });
 
 test("rejects unknown, verdict-like, and unapproved fields", () => {
   assert.throws(() => prepareEvidenceFindingRows({
-    runId, batch: makeBatch([{ ...finding, verdict: "false" }]),
+    runId, trustedReportId: reportId, batch: makeBatch([{ ...finding, verdict: "false" }]),
     allowedEvidenceIds: [evidenceId]
   }), /Unrecognized finding field/);
   assert.throws(() => prepareEvidenceFindingRows({
-    runId, batch: { ...makeBatch(), verdict: "false" },
+    runId, trustedReportId: reportId, batch: { ...makeBatch(), verdict: "false" },
     allowedEvidenceIds: [evidenceId]
   }), /Unrecognized batch field/);
 });
@@ -71,7 +71,7 @@ test("validates severity, confidence, text limits, and source URL", () => {
     { source_url: "https://user:pass@example.com" }
   ]) {
     assert.throws(() => prepareEvidenceFindingRows({
-      runId, batch: makeBatch([{ ...finding, ...patch }]),
+      runId, trustedReportId: reportId, batch: makeBatch([{ ...finding, ...patch }]),
       allowedEvidenceIds: [evidenceId]
     }));
   }
@@ -82,11 +82,11 @@ test("rejects malformed identifiers and oversized batches", () => {
     runId: "bad", batch: makeBatch(), allowedEvidenceIds: [evidenceId]
   }), /runId/);
   assert.throws(() => prepareEvidenceFindingRows({
-    runId, batch: makeBatch(), allowedEvidenceIds: ["bad"]
+    runId, trustedReportId: reportId, batch: makeBatch(), allowedEvidenceIds: ["bad"]
   }), /allowed evidence ID/);
   const tooMany = Array.from({ length: 201 }, () => finding);
   assert.throws(() => prepareEvidenceFindingRows({
-    runId, batch: makeBatch(tooMany), allowedEvidenceIds: [evidenceId]
+    runId, trustedReportId: reportId, batch: makeBatch(tooMany), allowedEvidenceIds: [evidenceId]
   }), /Too many findings/);
 });
 
