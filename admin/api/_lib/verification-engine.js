@@ -12,8 +12,9 @@ function buildDeterministicFindings({ report, evidence = [], duplicateEvidence =
   if (report.incident_date && report.submitted_at) {
     const incident = new Date(String(report.incident_date) + "T00:00:00.000Z");
     const submitted = new Date(report.submitted_at);
-    if (Number.isFinite(incident.getTime()) && Number.isFinite(submitted.getTime())
-        && incident.getTime() > submitted.getTime() + 86400000) {
+    const submittedDay = Number.isFinite(submitted.getTime()) ? submitted.toISOString().slice(0, 10) : "";
+    if (Number.isFinite(incident.getTime()) && submittedDay
+        && String(report.incident_date) > submittedDay) {
       findings.push({
         finding_type: "date_mismatch", severity: "medium", confidence: 1,
         title: "Incident date is after submission date",
