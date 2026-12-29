@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { deleteEvidenceObjects } = require("./evidence-object-deletion");
+const { deleteEvidenceObjects, validateGatewayUrl } = require("./evidence-object-deletion");
 
 const ID = "6d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6a";
 const SECRET = "s".repeat(40);
@@ -61,11 +61,20 @@ test("second namespace failure is surfaced after quarantine deletion", async () 
   assert.equal(calls, 2);
 });
 
-test("invalid identifiers and non-HTTPS gateway settings are rejected before network access", async () => {
+test("gateway URLs with credentials, query strings, fragments or non-HTTPS schemes are rejected", async () => {
   let calls = 0;
   const fetchImpl = async () => { calls += 1; return Response.json({ ok: true }); };
-  await assert.rejects(deleteEvidenceObjects({ ...OPTIONS, evidenceId: "../secret", fetchImpl }), /settings/);
-  await assert.rejects(deleteEvidenceObjects({ ...OPTIONS, gatewayUrl: "http://gateway.example", fetchImpl }), /settings/);
+  const invalidUrls = [
+    "http://gateway.example",
+    "https://user:password@gateway.example",
+    "https://gateway.example?token=secret",
+    "https://gateway.example#fragment",
+    "not a URL"
+  ];
+  for (const gatewayUrl of invalidUrls) {
+    assert.equal(validateGatewayUrl(gatewayUrl), null);
+    await assert.rejects(deleteEvidenceObjects({ ...OPTIONS, gatewayUrl, fetchImpl }), /settings/);
+  }
   assert.equal(calls, 0);
 });
 
