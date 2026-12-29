@@ -70,6 +70,10 @@ test("Bouncer v2 uploads the file and accepts only a hash-matched clean verdict"
   assert.equal(calls[1].options.body.get("file").size, FILE.length);
   assert.equal(calls[2].url, "https://api.usebouncer.dev/v2/scan/scan_test_123");
   assert.equal(calls[1].options.headers, undefined);
+  for (const call of calls) {
+    assert.equal(call.options.cache, "no-store");
+    assert.equal(call.options.redirect, "error");
+  }
 });
 
 test("Bouncer suspicious and malicious verdicts are rejected", async () => {
