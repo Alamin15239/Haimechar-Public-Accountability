@@ -137,7 +137,7 @@ function makeHarness(options = {}) {
     wasCancelled: () => cancelled,
     makeCancellableUpstream(status = 200) {
       const stream = new ReadableStream({
-        start(controller) { controller.enqueue(FILE_BYTES); },
+        start(controller) { controller.enqueue(FILE_BYTES); controller.close(); },
         cancel() { cancelled = true; }
       });
       return new Response(stream, {
