@@ -5,6 +5,7 @@ const { createUploadCapability } = require("./_lib/upload-capability");
 const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
 const { validateReportPayload } = require("./_lib/report-validation");
 const { publicFormEnabled } = require("./_lib/intake-config");
+const { readCookie, hashSecret, clearCookie } = require("./_lib/citizen-auth");
 
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
 const MAX_BODY_BYTES = 20000;
@@ -65,6 +66,23 @@ function createReportHandler(dependencies = {}) {
 
     try {
       const sql = neonImpl(env.DATABASE_URL);
+      let citizenId = null;
+      const citizenToken = readCookie(req);
+      if (citizenToken) {
+        if (!/^[A-Za-z0-9_-]{43}$/.test(citizenToken)) {
+          clearCookie(res);
+          return res.status(401).json({ error: "Your account session expired. Sign in again.", code: "citizen_auth_required" });
+        }
+        const account = await sql`SELECT a.id FROM public.citizen_sessions s
+          JOIN public.citizen_accounts a ON a.id=s.citizen_id
+          WHERE s.session_hash=${hashSecret(citizenToken)}
+            AND s.revoked_at IS NULL AND s.expires_at>now() AND a.status='active' LIMIT 1`;
+        if (!account.length) {
+          clearCookie(res);
+          return res.status(401).json({ error: "Your account session expired. Sign in again.", code: "citizen_auth_required" });
+        }
+        citizenId = account[0].id;
+      }
       // Every attempt consumes a rate-limit slot, including replays, so a
       // retried request can never be used to bypass the submission limit.
       const limit = await consumeSubmissionSlotImpl(sql, req, env);
@@ -85,11 +103,11 @@ function createReportHandler(dependencies = {}) {
           INSERT INTO public.reports
             (reference_code, category, title, description, location_text, incident_date,
              submitter_name, contact_email, contact_phone, is_anonymous,
-             consent_to_contact, publication_consent, submission_key)
+             consent_to_contact, publication_consent, submission_key, citizen_id)
           VALUES
             (${reference}, ${category}, ${title}, ${description}, ${location}, ${incidentDate},
              ${contactConsent ? name : null}, ${contactConsent ? email : null}, ${contactConsent ? phone : null},
-             ${anonymous}, ${contactConsent}, ${publicationConsent}, ${submissionKey})
+             ${anonymous}, ${contactConsent}, ${publicationConsent}, ${submissionKey}, ${citizenId})
           ON CONFLICT (submission_key) WHERE submission_key IS NOT NULL DO NOTHING
           RETURNING id, reference_code, submitted_at
         ),
