@@ -129,11 +129,11 @@ async function invokeRescan({
     return originalLoad.call(this, request, parent, isMain);
   };
 
-  const routePath = require.resolve("./evidence-rescan");
+  const routePath = require.resolve("../admin/api/evidence-rescan");
   delete require.cache[routePath];
 
   try {
-    const handler = require("./evidence-rescan");
+    const handler = require("../admin/api/evidence-rescan");
     const headers = {};
     const res = {
       statusCode: 200,
