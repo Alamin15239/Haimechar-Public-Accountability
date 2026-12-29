@@ -74,18 +74,18 @@ test("citizen migration adds private ownership, sessions, recovery and deletion 
 
 test("citizen email migration stores only token hashes and exposes narrowly scoped queue functions", () => {
   const email = read("db/migrations/011_citizen_email_tokens.sql");
-  assert.match(email, /CREATE TABLE IF NOT EXISTS public\\.citizen_email_tokens/);
+  assert.ok(email.includes("CREATE TABLE IF NOT EXISTS public.citizen_email_tokens"));
   assert.match(email, /token_hash text NOT NULL UNIQUE/);
   assert.match(email, /expires_at timestamptz NOT NULL/);
   assert.match(email, /consumed_at timestamptz/);
   assert.match(email, /FOR UPDATE/);
   assert.match(email, /interval '24 hours'/);
   assert.match(email, /interval '30 minutes'/);
-  assert.match(email, /CREATE OR REPLACE FUNCTION public\\.issue_citizen_email_token/);
-  assert.match(email, /CREATE OR REPLACE FUNCTION public\\.enqueue_citizen_auth_email/);
+  assert.ok(email.includes("CREATE OR REPLACE FUNCTION public.issue_citizen_email_token"));
+  assert.ok(email.includes("CREATE OR REPLACE FUNCTION public.enqueue_citizen_auth_email"));
   assert.match(email, /SECURITY DEFINER/g);
-  assert.match(email, /GRANT EXECUTE ON FUNCTION public\\.issue_citizen_email_token/);
-  assert.match(email, /GRANT EXECUTE ON FUNCTION public\\.enqueue_citizen_auth_email/);
-  assert.match(email, /REVOKE ALL PRIVILEGES ON public\\.citizen_email_tokens FROM PUBLIC/);
-  assert.doesNotMatch(email, /GRANT .* ON TABLE public\\.email_outbox TO haimechar_runtime/i);
+  assert.ok(email.includes("GRANT EXECUTE ON FUNCTION public.issue_citizen_email_token"));
+  assert.ok(email.includes("GRANT EXECUTE ON FUNCTION public.enqueue_citizen_auth_email"));
+  assert.ok(email.includes("REVOKE ALL PRIVILEGES ON public.citizen_email_tokens FROM PUBLIC"));
+  assert.doesNotMatch(email, /GRANT .* ON TABLE public\.email_outbox TO haimechar_runtime/i);
 });
