@@ -91,8 +91,9 @@ export default {
       // Missing objects are treated as already deleted so a failed DB commit
       // can be retried safely without leaving metadata behind.
       if (!existing) return json({ ok: true, alreadyDeleted: true }, 200, headers);
-      if (isEvidenceKey(key) && existing.customMetadata?.scanStatus !== "clean") {
-        return json({ error: "Only clean evidence can be deleted from the evidence namespace" }, 409, headers);
+      if (isEvidenceKey(key)
+          && !["clean", "rejected"].includes(existing.customMetadata?.scanStatus)) {
+        return json({ error: "Only terminal clean or rejected evidence can be deleted from the evidence namespace" }, 409, headers);
       }
       await env.EVIDENCE_BUCKET.delete(key);
       return json({ ok: true }, 200, headers);
