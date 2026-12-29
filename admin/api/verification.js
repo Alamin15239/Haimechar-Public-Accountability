@@ -3,6 +3,7 @@
 const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
 const { buildDeterministicFindings } = require("./_lib/verification-engine");
+const { prepareEvidenceFindingRows } = require("./_lib/evidence-persistence-preparation");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -34,12 +35,18 @@ async function runVerification(req, res, actor) {
       ORDER BY uploaded_at DESC, id DESC LIMIT 50
     `;
     const duplicateEvidence = await sql`
+      WITH current_evidence AS (
+        SELECT id, sha256_hex, uploaded_at
+        FROM public.evidence_files
+        WHERE report_id=${reportId} AND sha256_hex IS NOT NULL
+        ORDER BY uploaded_at DESC, id DESC LIMIT 50
+      )
       SELECT current.id AS evidence_id, other.report_id AS related_report_id
-      FROM public.evidence_files current
+      FROM current_evidence current
       JOIN public.evidence_files other
-        ON other.sha256_hex=current.sha256_hex AND other.id<>current.id
-      WHERE current.report_id=${reportId}
-        AND current.sha256_hex IS NOT NULL
+        ON other.sha256_hex=current.sha256_hex
+       AND other.id<>current.id
+       AND other.report_id<>${reportId}
       ORDER BY current.uploaded_at DESC, current.id DESC, other.id DESC
       LIMIT 100
     `;
@@ -80,14 +87,33 @@ async function runVerification(req, res, actor) {
     `;
     runId = runRows[0].id;
 
-    for (const finding of findings) {
+    const allowedRelatedReportIds = [...new Set([
+      ...duplicateEvidence.map(item => item.related_report_id),
+      ...similarReports.map(item => item.id)
+    ])];
+    const prepared = prepareEvidenceFindingRows({
+      runId,
+      trustedRunId: runId,
+      trustedReportId: reports[0].id,
+      allowedEvidenceIds: evidence.map(item => item.evidence_id),
+      allowedRelatedReportIds,
+      batch: {
+        report_id: reports[0].id,
+        reviewOnly: true,
+        findingCount: findings.length,
+        findings: findings.map(finding => ({ ...finding, report_id: reports[0].id }))
+      }
+    });
+
+    for (const finding of prepared.rows) {
       await sql`
         INSERT INTO public.report_verification_findings
-          (run_id,report_id,evidence_id,finding_type,severity,confidence,title,details,related_report_id)
+          (run_id,report_id,evidence_id,finding_type,severity,confidence,title,details,
+           source_label,source_url,related_report_id)
         VALUES (
-          ${runId},${reportId},${finding.evidence_id || null},${finding.finding_type},
+          ${finding.run_id},${finding.report_id},${finding.evidence_id},${finding.finding_type},
           ${finding.severity},${finding.confidence},${finding.title},${finding.details},
-          ${finding.related_report_id || null}
+          ${finding.source_label},${finding.source_url},${finding.related_report_id}
         )
       `;
       findingsInserted += 1;
