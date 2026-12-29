@@ -1,9 +1,14 @@
 "use strict";
 
-const { neon } = require("@neondatabase/serverless");
-const { requireAdmin, config, originAllowed } = require("./_lib/auth");
+const neon = (connectionString) => require("@neondatabase/serverless").neon(connectionString);
+const { requireAdmin: requireAdminImpl, config: configImpl, originAllowed: originAllowedImpl } = require("./_lib/auth");
 const { buildDeterministicFindings } = require("./_lib/verification-engine");
 const { prepareEvidenceFindingRows } = require("./_lib/evidence-persistence-preparation");
+
+// Human dispositions for an automated finding. These record a reviewer's
+// decision about the *finding*, never a verdict on the report itself.
+const REVIEW_OUTCOMES = new Set(["confirmed", "dismissed", "needs_more_evidence"]);
+const REVIEW_NOTE_MAX = 500;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -13,7 +18,8 @@ function headers(res) {
   res.setHeader("Referrer-Policy", "no-referrer");
 }
 
-async function runVerification(req, res, actor) {
+async function runVerification(req, res, actor, deps) {
+  const originAllowed = deps.originAllowed;
   if (!originAllowed(req)) return res.status(403).json({ error: "Origin not allowed" });
   const reportId = String(req.body?.reportId || "");
   if (!UUID.test(reportId)) return res.status(400).json({ error: "A valid report reference is required" });
@@ -22,7 +28,7 @@ async function runVerification(req, res, actor) {
   let runId;
   let findingsInserted = 0;
   try {
-    sql = neon(process.env.ADMIN_DATABASE_URL);
+    sql = deps.neon(deps.env.ADMIN_DATABASE_URL);
     const reports = await sql`
       SELECT id,title,description,location_text,incident_date,submitted_at
       FROM public.reports WHERE id=${reportId} LIMIT 1
@@ -162,11 +168,47 @@ async function runVerification(req, res, actor) {
   }
 }
 
+async function reviewFinding(req, res, actor, deps) {
+  const originAllowed = deps.originAllowed;
+  if (!originAllowed(req)) return res.status(403).json({ error: "Origin not allowed" });
+  // Strict string checks: arrays or objects must never coerce into a valid value.
+  const findingId = typeof req.body.findingId === "string" ? req.body.findingId.trim() : "";
+  const outcome = typeof req.body.outcome === "string" ? req.body.outcome.trim() : "";
+  const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, REVIEW_NOTE_MAX) : "";
+  if (!UUID.test(findingId) || !REVIEW_OUTCOMES.has(outcome)) {
+    return res.status(400).json({ error: "A valid finding reference and review outcome are required" });
+  }
+  try {
+    const sql = deps.neon(deps.env.ADMIN_DATABASE_URL);
+    // The disposition and its audit event commit together: an audit failure
+    // leaves the finding unreviewed rather than silently marked.
+    const rows = await sql`
+      WITH reviewed AS (
+        UPDATE public.report_verification_findings
+        SET reviewer_outcome=${outcome}, reviewed_at=now(), reviewed_by=${actor.email}
+        WHERE id=${findingId}
+        RETURNING id, report_id, finding_type
+      )
+      INSERT INTO public.report_events(report_id,actor_id,event_type,note)
+      SELECT report_id, ${actor.email}, 'ai_verification_finding_reviewed',
+        'Human review of automated suggestion (' || finding_type || '): ' || ${outcome}
+          || CASE WHEN char_length(${note}) > 0 THEN '. Reviewer note: ' || ${note} ELSE '' END
+      FROM reviewed
+      RETURNING report_id
+    `;
+    if (!rows.length) return res.status(404).json({ error: "Finding not found" });
+    return res.status(200).json({ reviewed: true, findingId, outcome });
+  } catch (error) {
+    console.error("Admin finding review failed:", error?.code || "unknown error");
+    return res.status(503).json({ error: "The review outcome could not be saved" });
+  }
+}
+
 async function readFindings(req, res) {
   const reportId = String(req.query?.reportId || "");
   if (!UUID.test(reportId)) return res.status(400).json({ error: "A valid report reference is required" });
   try {
-    const sql = neon(process.env.ADMIN_DATABASE_URL);
+    const sql = deps.neon(deps.env.ADMIN_DATABASE_URL);
     const runs = await sql`
       SELECT id,status,engine_version,requested_by,started_at,completed_at,summary,created_at
       FROM public.report_verification_runs
@@ -194,7 +236,19 @@ async function readFindings(req, res) {
   }
 }
 
-module.exports = async function handler(req, res) {
+function createVerificationHandler(dependencies = {}) {
+  const deps = {
+    env: dependencies.env || process.env,
+    neon: dependencies.neon || neon,
+    config: dependencies.config || configImpl,
+    requireAdmin: dependencies.requireAdmin || requireAdminImpl,
+    originAllowed: dependencies.originAllowed || originAllowedImpl
+  };
+
+  const config = () => deps.config(deps.env);
+  const requireAdmin = (req, res) => deps.requireAdmin(req, res, deps.env);
+
+  return async function handler(req, res) {
   headers(res);
   if (!["GET", "POST"].includes(req.method)) {
     res.setHeader("Allow", "GET, POST");
@@ -203,6 +257,15 @@ module.exports = async function handler(req, res) {
   if (!config()) return res.status(503).json({ error: "Administrator access is not configured" });
   const actor = requireAdmin(req, res);
   if (!actor) return;
-  if (req.method === "POST") return runVerification(req, res, actor);
-  return readFindings(req, res);
-};
+  if (req.method === "POST") {
+    // A POST that names a finding records a human disposition; any other POST
+    // starts a new deterministic verification run.
+    return req.body?.findingId !== undefined ? reviewFinding(req, res, actor, deps) : runVerification(req, res, actor, deps);
+  }
+  return readFindings(req, res, deps);
+  };
+}
+
+module.exports = createVerificationHandler();
+module.exports.createVerificationHandler = createVerificationHandler;
+module.exports.REVIEW_OUTCOMES = REVIEW_OUTCOMES;
