@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { isHttpsUrl } = require("./_lib/evidence-upload-config");
 
 function constantTimeEqual(left, right) {
   if (typeof left !== "string" || typeof right !== "string") return false;
@@ -34,8 +35,7 @@ function createEvidenceRetentionHandler(dependencies = {}) {
     }
 
     if (typeof env.DATABASE_URL !== "string" || !env.DATABASE_URL
-        || typeof env.R2_UPLOAD_GATEWAY_URL !== "string"
-        || !env.R2_UPLOAD_GATEWAY_URL.startsWith("https://")
+        || !isHttpsUrl(env.R2_UPLOAD_GATEWAY_URL)
         || typeof env.R2_UPLOAD_GATEWAY_SECRET !== "string"
         || env.R2_UPLOAD_GATEWAY_SECRET.length < 32) {
       return res.status(503).json({ error: "Evidence retention is not configured" });
