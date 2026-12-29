@@ -108,3 +108,17 @@ Still outstanding before public launch:
 The site is an independent citizen initiative, not a government body or official Anti-Corruption Commission intake channel. It is not an emergency or law-enforcement service. For urgent or formal complaints, use the relevant official authority's own reporting channel.
 
 No real cases, statistics, officials, partners or endorsements are included. Public reports remain empty until independently verified and approved.
+
+## Transactional email (Resend)
+
+Haimchar queues report-status notification email for citizen accounts whose email address has been verified. The public application can enqueue through the admin review workflow, but it has no email-dispatch endpoint and no Resend credential. The private admin Vercel project runs the authenticated `/api/email-dispatch` cron using its private `ADMIN_DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
+
+Citizen email verification and email-based password reset are implemented on this feature branch. Tokens are hashed, expiring and single-use; recovery codes remain as a backup. Migration 011 and isolated Resend acceptance are required before release.
+
+Migration `010_resend_email_outbox.sql` creates the outbox. It is included in the citizen-account feature branch and must be rehearsed on an isolated Neon branch before production application.
+
+Configure these Vercel environment variables on the appropriate public/admin deployment environments before enabling delivery:
+
+- `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `CRON_SECRET`: private admin Vercel project only. Use `Haimchar <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
+
+Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `admin/vercel.json`; no production deployment or database migration is performed by this feature branch.

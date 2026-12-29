@@ -17,10 +17,14 @@ const prose = migration.replace(/^--\s?/gm, "");
 
 test("migrations remain ordered and the replay-protection migration follows 006", () => {
   const files = fs.readdirSync(path.join(root, "db/migrations")).filter((f) => f.endsWith(".sql")).sort();
-  const index = files.indexOf("008_admin_session_revocation.sql");
-  assert.ok(index === files.length - 1, "008 is the newest migration");
-  assert.equal(files[index - 2], "006_ai_evidence_verification.sql");
-  assert.equal(files[index - 1], "007_report_submission_key.sql");
+  const index = files.indexOf("009_citizen_accounts.sql");
+  assert.ok(index > 0, "009 citizen migration exists after earlier migrations");
+  assert.equal(files[index - 3], "006_ai_evidence_verification.sql");
+  assert.equal(files[index - 2], "007_report_submission_key.sql");
+  assert.equal(files[index - 1], "008_admin_session_revocation.sql");
+  assert.equal(files[index + 1], "010_resend_email_outbox.sql");
+  assert.equal(files[index + 2], "011_citizen_email_tokens.sql");
+  assert.equal(files.at(-1), "011_citizen_email_tokens.sql");
 });
 
 test("the submission key column and its unique index are idempotent and nullable", () => {
@@ -54,4 +58,34 @@ test("administrator session migration restricts session registry access to the a
   assert.match(migration, /REVOKE ALL PRIVILEGES ON TABLE public\.admin_sessions FROM haimechar_runtime/);
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.admin_sessions TO haimechar_admin/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+});
+
+test("citizen migration adds private ownership, sessions, recovery and deletion controls", () => {
+  const citizen = read("db/migrations/009_citizen_accounts.sql");
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_accounts/);
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_sessions/);
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_recovery_codes/);
+  assert.match(citizen, /ADD COLUMN IF NOT EXISTS citizen_id uuid/);
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_notifications/);
+  assert.match(citizen, /CREATE OR REPLACE FUNCTION public\.delete_citizen_report/);
+  assert.match(citizen, /SECURITY DEFINER/);
+  assert.match(citizen, /GRANT EXECUTE ON FUNCTION public\.delete_citizen_report/);
+});
+
+test("citizen email migration stores only token hashes and exposes narrowly scoped queue functions", () => {
+  const email = read("db/migrations/011_citizen_email_tokens.sql");
+  assert.ok(email.includes("CREATE TABLE IF NOT EXISTS public.citizen_email_tokens"));
+  assert.match(email, /token_hash text NOT NULL UNIQUE/);
+  assert.match(email, /expires_at timestamptz NOT NULL/);
+  assert.match(email, /consumed_at timestamptz/);
+  assert.match(email, /FOR UPDATE/);
+  assert.match(email, /interval '24 hours'/);
+  assert.match(email, /interval '30 minutes'/);
+  assert.ok(email.includes("CREATE OR REPLACE FUNCTION public.issue_citizen_email_token"));
+  assert.ok(email.includes("CREATE OR REPLACE FUNCTION public.enqueue_citizen_auth_email"));
+  assert.match(email, /SECURITY DEFINER/g);
+  assert.ok(email.includes("GRANT EXECUTE ON FUNCTION public.issue_citizen_email_token"));
+  assert.ok(email.includes("GRANT EXECUTE ON FUNCTION public.enqueue_citizen_auth_email"));
+  assert.ok(email.includes("REVOKE ALL PRIVILEGES ON public.citizen_email_tokens FROM PUBLIC"));
+  assert.doesNotMatch(email, /GRANT .* ON TABLE public\.email_outbox TO haimechar_runtime/i);
 });

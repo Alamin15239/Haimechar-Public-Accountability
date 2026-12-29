@@ -11,6 +11,10 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 - `ADMIN_PASSWORD_HASH`: `<salt>:<hex-pbkdf2-hash>`, generated with PBKDF2-HMAC-SHA512 (310,000 iterations, 64-byte output). Never store plaintext.
 - `ADMIN_SESSION_SECRET`: random 32+ byte secret.
 - `ADMIN_DATABASE_URL`: a dedicated least-privilege Neon role/connection string. Do not reuse the public site's database credential.
+- `RESEND_API_KEY`: a server-side Resend API key with sending permission for `nexoraedge.digital`.
+- `EMAIL_FROM`: `Haimchar <noreply@nexoraedge.digital>`.
+- `EMAIL_REPLY_TO`: optional monitored reply address.
+- `CRON_SECRET`: a random secret of at least 32 characters. Vercel Cron sends it as `Authorization: Bearer <CRON_SECRET>` to the private `/api/email-dispatch` route.
 - Vercel deployment protection (team SSO) is enabled as the first access gate; the application password is the second gate.
 - Login attempts are throttled in Neon: eight attempts per 15 minutes for the single administrator account; old attempt fingerprints are pruned after 24 hours. The stored fingerprint is HMAC-derived, not a raw email or IP.
 
@@ -20,12 +24,18 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 - Signed, two-hour, HttpOnly, Secure, SameSite=Strict session cookie.
 - Exact Origin checks on state-changing requests.
 - No public sign-up route.
-- Private queue API requires an authenticated session and uses `ADMIN_DATABASE_URL`.
+- Admin review APIs require an authenticated session and use `ADMIN_DATABASE_URL`.
+- The Resend dispatcher exists only in this private project, requires the dedicated `CRON_SECRET`, and runs every five minutes. Never configure Resend credentials or `ADMIN_DATABASE_URL` in the public project.
 - Evidence metadata is readable only through explicitly granted columns; `storage_key` is not readable by the admin runtime role. No file download route exists yet.
 - Case activity and internal reviewer notes are stored in `report_events`; those notes are not part of the public verified-reports view.
 - Publication requires explicit publication consent, verified status, a neutral public summary, and an eligible case status.
 - Every review update creates an audit event.
 - Public site continues to read only the approved public view.
+
+## Email release gate
+
+- Citizen email verification and email-based password reset are implemented on the feature branch. Migration 011 and isolated Resend acceptance are required before release; keep the dispatcher disabled until that acceptance passes.
+- Migrations 010 and 011 must be rehearsed in order on an isolated Neon branch. Do not apply them to production as part of this feature branch.
 
 ## Not yet enabled
 
