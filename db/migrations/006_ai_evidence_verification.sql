@@ -62,53 +62,7 @@ CREATE TABLE IF NOT EXISTS public.evidence_analysis (
   width_px integer CHECK (width_px IS NULL OR width_px BETWEEN 1 AND 100000),
   height_px integer CHECK (height_px IS NULL OR height_px BETWEEN 1 AND 100000),
   face_count integer CHECK (face_count IS NULL OR face_count BETWEEN 0 AND 1000),
-  ocr_text_sha256 text CHECK (ocr_text_sha256 IS NULL OR ocr_text_sha256 ~ '^[a-f0-9]{64}  metadata_observations jsonb NOT NULL DEFAULT '{}'::jsonb
-    CHECK (jsonb_typeof(metadata_observations) = 'object'),
-  manipulation_signals jsonb NOT NULL DEFAULT '[]'::jsonb
-    CHECK (jsonb_typeof(manipulation_signals) = 'array'),
-  analyzed_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS evidence_analysis_sha_idx ON public.evidence_analysis(sha256_hex);
-CREATE INDEX IF NOT EXISTS evidence_analysis_phash_idx ON public.evidence_analysis(perceptual_hash)
-  WHERE perceptual_hash IS NOT NULL;
-
-CREATE TABLE IF NOT EXISTS public.verification_sources (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  name text NOT NULL CHECK (char_length(name) BETWEEN 2 AND 180),
-  base_url text NOT NULL CHECK (base_url LIKE 'https://%'),
-  source_type text NOT NULL CHECK (source_type IN ('government','official_notice','reputable_media','other')),
-  jurisdiction text,
-  enabled boolean NOT NULL DEFAULT false,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (base_url)
-);
-
-ALTER TABLE public.report_verification_runs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.report_verification_findings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.evidence_analysis ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.verification_sources ENABLE ROW LEVEL SECURITY;
-
-REVOKE ALL ON public.report_verification_runs, public.report_verification_findings,
-  public.evidence_analysis, public.verification_sources FROM PUBLIC, haimechar_runtime;
-
-GRANT SELECT, INSERT, UPDATE ON public.report_verification_runs TO haimechar_admin;
-GRANT SELECT, INSERT, UPDATE ON public.report_verification_findings TO haimechar_admin;
-GRANT SELECT, INSERT, UPDATE ON public.evidence_analysis TO haimechar_admin;
-GRANT SELECT, INSERT, UPDATE ON public.verification_sources TO haimechar_admin;
-
-DROP POLICY IF EXISTS admin_verification_runs ON public.report_verification_runs;
-CREATE POLICY admin_verification_runs ON public.report_verification_runs
-  FOR ALL TO haimechar_admin USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS admin_verification_findings ON public.report_verification_findings;
-CREATE POLICY admin_verification_findings ON public.report_verification_findings
-  FOR ALL TO haimechar_admin USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS admin_evidence_analysis ON public.evidence_analysis;
-CREATE POLICY admin_evidence_analysis ON public.evidence_analysis
-  FOR ALL TO haimechar_admin USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS admin_verification_sources ON public.verification_sources;
-CREATE POLICY admin_verification_sources ON public.verification_sources
-  FOR ALL TO haimechar_admin USING (true) WITH CHECK (true);
-),
+  ocr_text_sha256 text CHECK (ocr_text_sha256 IS NULL OR ocr_text_sha256 ~ '^[a-f0-9]{64}$'),
   ocr_character_count integer CHECK (ocr_character_count IS NULL OR ocr_character_count BETWEEN 0 AND 20000),
   metadata_observations jsonb NOT NULL DEFAULT '{}'::jsonb
     CHECK (jsonb_typeof(metadata_observations) = 'object'),
