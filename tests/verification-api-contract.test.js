@@ -11,6 +11,7 @@ const endpoint = read("admin/api/verification.js");
 const schema = read("db/migrations/001_initial_schema.sql");
 const privileges = read("db/migrations/004_runtime_least_privilege.sql");
 const verificationMigration = read("db/migrations/006_ai_evidence_verification.sql");
+const adminUi = read("admin/admin.js");
 
 test("verification endpoint requires configured administrator authentication for both methods", () => {
   assert.match(endpoint, /if \(!config\(\)\) return res\.status\(503\)/);
@@ -71,4 +72,10 @@ test("verification runs are serialized per report and abandoned runs are audibly
   assert.match(endpoint, /ai_verification_stale_run_recovered/);
   assert.match(endpoint, /error\?\.code === "23505"/);
   assert.match(endpoint, /res\.status\(409\)/);
+});
+
+
+test("admin UI reloads persisted partial findings after a verification request fails", () => {
+  const handler = adminUi.slice(adminUi.indexOf("async function runVerification"), adminUi.indexOf("async function loadVerification"));
+  assert.match(handler, /catch\(error\)[\s\S]*?await loadVerification\(c\)/);
 });
