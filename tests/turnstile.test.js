@@ -50,13 +50,13 @@ test("a missing server secret fails closed without a network call", async () => 
   assert.equal(calls.length, 0);
 });
 
-test("provider network failure and timeout fail closed", async () => {
+test("provider network failure and timeout fail closed as unavailable", async () => {
   const { verify } = makeVerifier(() => { throw new Error("socket hang up"); });
-  assert.equal(await verify(TOKEN), false);
+  await assert.rejects(() => verify(TOKEN), error => error.code === "TURNSTILE_UNAVAILABLE");
   const { verify: slow } = makeVerifier((_init, signal) => new Promise((_resolve, reject) => {
     signal.addEventListener("abort", () => reject(new Error("aborted")));
   }), { timeoutMs: 5 });
-  assert.equal(await slow(TOKEN), false);
+  await assert.rejects(() => slow(TOKEN), error => error.code === "TURNSTILE_UNAVAILABLE");
 });
 
 test("a provider outage is reported as unavailable, not as a visitor failure", async () => {
