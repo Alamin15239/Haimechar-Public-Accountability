@@ -63,3 +63,12 @@ test("GET findings are scoped to the newest run shown by the admin interface", (
   assert.match(readHandler, /AND run_id=\([\s\S]*?ORDER BY created_at DESC, id DESC LIMIT 1/);
   assert.match(readHandler, /ORDER BY created_at DESC, id DESC LIMIT 150/);
 });
+
+
+test("verification runs are serialized per report and abandoned runs are audibly recovered", () => {
+  assert.match(verificationMigration, /CREATE UNIQUE INDEX IF NOT EXISTS verification_runs_one_running_per_report_idx[\\s\\S]*?WHERE status = 'running'/);
+  assert.match(endpoint, /started_at < now\(\) - interval '15 minutes'/);
+  assert.match(endpoint, /ai_verification_stale_run_recovered/);
+  assert.match(endpoint, /error\?\.code === "23505"/);
+  assert.match(endpoint, /res\.status\(409\)/);
+});
