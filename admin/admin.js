@@ -47,7 +47,12 @@ async function runVerification(c){
     const result=await api("/api/verification",{method:"POST",body:JSON.stringify({reportId:c.id})});
     output.textContent="Completed. "+result.findingsCount+" finding(s). Human review is required; no automated truth decision was made.";
     await loadVerification(c);
-  }catch(error){output.textContent="Verification did not complete: "+error.message}
+  }catch(error){
+    output.textContent="Verification did not complete: "+error.message;
+    // A failed request may still have persisted partial findings. Reload the
+    // latest run so administrators can inspect those saved review leads.
+    await loadVerification(c);
+  }
   finally{button.disabled=false}
 }
 async function loadVerification(c){
