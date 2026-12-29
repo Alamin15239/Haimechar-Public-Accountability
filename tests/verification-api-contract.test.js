@@ -79,3 +79,14 @@ test("admin UI reloads persisted partial findings after a verification request f
   const handler = adminUi.slice(adminUi.indexOf("async function runVerification"), adminUi.indexOf("async function loadVerification"));
   assert.match(handler, /catch\(error\)[\s\S]*?await loadVerification\(c\)/);
 });
+
+test("verification findings pass through trusted persistence preparation before SQL insertion", () => {
+  assert.match(endpoint, /evidence-persistence-preparation/);
+  assert.match(endpoint, /trustedRunId:\\s*runId/);
+  assert.match(endpoint, /trustedReportId:\\s*reports\\[0\\]\\.id/);
+  assert.match(endpoint, /allowedEvidenceIds:\\s*evidence\\.map/);
+  assert.match(endpoint, /allowedRelatedReportIds/);
+  assert.match(endpoint, /prepared\\.rows/);
+  assert.match(endpoint, /source_label,source_url,related_report_id/);
+  assert.match(endpoint, /FROM current_evidence current/);
+});
