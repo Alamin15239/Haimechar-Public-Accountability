@@ -14,7 +14,7 @@ Module._load = function(request, parent, isMain) {
     return { neon: () => activeHarness.sql };
   }
   if (request === "./_lib/auth"
-      && parent?.filename === path.join(__dirname, "evidence-download.js")) {
+      && parent?.filename === path.join(__dirname, "../api/evidence-download.js")) {
     return {
       config: () => activeHarness.configured,
       requireAdmin: (req, res) => {
@@ -30,7 +30,7 @@ Module._load = function(request, parent, isMain) {
   return originalLoad.call(this, request, parent, isMain);
 };
 
-const handler = require("./evidence-download");
+const handler = require("../api/evidence-download");
 Module._load = originalLoad;
 
 const EVIDENCE_ID = "6d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6a";
@@ -133,12 +133,13 @@ function makeHarness(options = {}) {
     sqlCalls,
     gatewayCalls,
     wasCancelled: () => cancelled,
-    makeCancellableUpstream() {
+    makeCancellableUpstream(status = 200) {
       const stream = new ReadableStream({
         start(controller) { controller.enqueue(FILE_BYTES); },
         cancel() { cancelled = true; }
       });
       return new Response(stream, {
+        status,
         headers: {
           "content-type": "application/pdf",
           "content-length": String(FILE_BYTES.length)
@@ -273,3 +274,24 @@ test("audit failure cancels the upstream stream and releases no evidence bytes",
   assert.equal(res.text(), "");
   assert.equal(h.wasCancelled(), true);
 });
+
+
+for (const [status, expectedStatus] of [[404, 404], [503, 503]]) {
+  test("gateway HTTP " + status + " response body is cancelled", async t => {
+    const h = makeHarness();
+    t.after(h.cleanup);
+    const upstream = h.makeCancellableUpstream(status);
+    global.fetch = async (url, init) => {
+      h.gatewayCalls.push({ url, init });
+      return upstream;
+    };
+    const res = h.response();
+
+    await handler(h.request(), res);
+
+    assert.equal(res.statusCode, expectedStatus);
+    assert.equal(res.text(), "");
+    assert.equal(h.wasCancelled(), true);
+    assert.equal(h.sqlCalls.length, 1);
+  });
+}
