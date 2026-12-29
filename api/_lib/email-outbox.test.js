@@ -57,3 +57,55 @@ test("fails closed when Resend is not configured", async () => {
   await assert.rejects(send({ recipient: "a@example.com", subject: "x", text_body: "y" }),
     error => error.code === "email_not_configured");
 });
+
+
+function dispatcherSql(claimed, statements) {
+  return () => async (parts, ...values) => {
+    const query = parts.join("?");
+    statements.push({ query, values });
+    return query.includes("RETURNING e.id,e.recipient") ? claimed : [];
+  };
+}
+
+test("dispatcher claims queued messages and records successful provider delivery", async () => {
+  const statements = [];
+  const message = { id: "123e4567-e89b-12d3-a456-426614174000", recipient: "citizen@example.com",
+    message_type: "report_status", subject: "Update", text_body: "Your report changed.", html_body: null,
+    attempt_count: 1 };
+  const { createResendDispatcher } = require("./email-outbox");
+  const dispatch = createResendDispatcher({
+    env: { ...env, ADMIN_DATABASE_URL: "postgres://test" },
+    neonImpl: dispatcherSql([message], statements),
+    sendEmail: async item => ({ providerMessageId: "re_msg_456" })
+  });
+  const result = await dispatch();
+  assert.deepEqual(result, { processed: 1, results: [{ id: message.id, status: "sent" }] });
+  assert.ok(statements.some(x => x.query.includes("SET status='sending'") && x.query.includes("attempt_count=e.attempt_count+1")));
+  assert.ok(statements.some(x => x.query.includes("SET status='sent'") && x.query.includes("provider_message_id")));
+});
+
+test("dispatcher retries transient failures and dead-letters terminal failures", async () => {
+  const { createResendDispatcher } = require("./email-outbox");
+  const message = { id: "123e4567-e89b-12d3-a456-426614174001", recipient: "citizen@example.com",
+    message_type: "report_status", subject: "Update", text_body: "Your report changed.", html_body: null,
+    attempt_count: 1 };
+  const transientStatements = [];
+  const retry = createResendDispatcher({
+    env: { ...env, ADMIN_DATABASE_URL: "postgres://test" },
+    neonImpl: dispatcherSql([message], transientStatements),
+    sendEmail: async () => { throw Object.assign(new Error("temporary"), { code: "resend_unavailable", retryable: true }); }
+  });
+  const retryResult = await retry();
+  assert.equal(retryResult.results[0].status, "retry");
+  assert.ok(transientStatements.some(x => x.query.includes("SET status=?") && x.values.includes("failed")));
+
+  const terminalStatements = [];
+  const dead = createResendDispatcher({
+    env: { ...env, ADMIN_DATABASE_URL: "postgres://test" },
+    neonImpl: dispatcherSql([message], terminalStatements),
+    sendEmail: async () => { throw Object.assign(new Error("rejected"), { code: "resend_rejected", retryable: false }); }
+  });
+  const deadResult = await dead();
+  assert.equal(deadResult.results[0].status, "dead");
+  assert.ok(terminalStatements.some(x => x.query.includes("SET status=?") && x.values.includes("dead")));
+});
