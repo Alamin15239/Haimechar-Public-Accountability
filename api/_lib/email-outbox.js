@@ -34,7 +34,7 @@ function createEmailOutbox({ neonImpl = neon, env = process.env } = {}) {
 function configured(env) {
   return typeof env.RESEND_API_KEY === "string" && env.RESEND_API_KEY.startsWith("re_")
     && typeof env.EMAIL_FROM === "string"
-    && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(env.EMAIL_FROM);
+    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.EMAIL_FROM);
 }
 function createResendSender({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   return async function send(message) {
