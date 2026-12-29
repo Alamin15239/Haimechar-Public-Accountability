@@ -50,6 +50,13 @@ test("audit logging happens before completion so audit failures cannot leave a c
   assert.match(endpoint, /if \(!completedRows\.length\) throw new Error/);
 });
 
+test("partial verification failures retain a partial status when findings were saved", () => {
+  assert.match(endpoint, /let findingsInserted = 0/);
+  assert.match(endpoint, /findingsInserted \+= 1/);
+  assert.match(endpoint, /status=\$\{findingsInserted > 0 \? "partial" : "failed"\}/);
+  assert.match(endpoint, /partial results require administrator review/);
+});
+
 test("GET findings are scoped to the newest run shown by the admin interface", () => {
   const readHandler = endpoint.slice(endpoint.indexOf("async function readFindings"), endpoint.indexOf("module.exports"));
   assert.match(readHandler, /ORDER BY created_at DESC, id DESC LIMIT 10/);
