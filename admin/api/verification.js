@@ -19,6 +19,7 @@ async function runVerification(req, res, actor) {
 
   let sql;
   let runId;
+  let findingsInserted = 0;
   try {
     sql = neon(process.env.ADMIN_DATABASE_URL);
     const reports = await sql`
@@ -71,6 +72,7 @@ async function runVerification(req, res, actor) {
           ${finding.related_report_id || null}
         )
       `;
+      findingsInserted += 1;
     }
 
     // Write the audit event before marking the run complete. If it fails, the
@@ -97,8 +99,10 @@ async function runVerification(req, res, actor) {
       try {
         await sql`
           UPDATE public.report_verification_runs
-          SET status='failed',completed_at=now(),
-              summary='Verification processing failed; administrator review is required.'
+          SET status=${findingsInserted > 0 ? "partial" : "failed"},completed_at=now(),
+              summary=${findingsInserted > 0
+                ? "Verification processing stopped after " + findingsInserted + " finding(s); partial results require administrator review."
+                : "Verification processing failed before findings were saved; administrator review is required."}
           WHERE id=${runId} AND status='running'
         `;
       } catch (statusError) {
