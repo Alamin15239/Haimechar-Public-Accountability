@@ -9,10 +9,10 @@ async function api(path,options={}){
 }
 function showTab(tab){
  document.querySelectorAll("[data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===tab));
- ["login","register","reset"].forEach(name=>$("#"+name+"-form").hidden=name!==tab);
+ ["login","register","reset"].forEach(name=>$("#"+name+"-form").hidden=name!==tab);\n $("#email-reset-request-form").hidden=tab!=="email-reset";\n $("#email-token-reset-form").hidden=tab!=="email-token-reset";
 }
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
-$("#forgot-link").addEventListener("click",()=>showTab("reset"));
+$("#forgot-link").addEventListener("click",()=>showTab("email-reset"));
 function showDashboard(citizen){
  authView.hidden=true;dashboard.hidden=false;$("#citizen-email").textContent=citizen.email||"";
  loadReports();loadNotifications();
@@ -38,7 +38,7 @@ $("#copy-recovery").addEventListener("click",async()=>{
  catch{setStatus("#recovery-status","Copy is unavailable. Select and copy the codes manually.");}
 });
 $("#saved-recovery").addEventListener("click",()=>{$("#recovery-panel").hidden=true;document.querySelectorAll("[data-tab]").forEach(item=>item.disabled=false);if(window.pendingCitizen){showDashboard(window.pendingCitizen);window.pendingCitizen=null;}});
-$("#reset-form").addEventListener("submit",async event=>{
+$("#email-reset-request-form").addEventListener("submit",async event=>{\n event.preventDefault();const button=event.submitter;button.disabled=true;setStatus("#email-reset-request-status","");\n try{const result=await api("/api/citizen/forgot-password",{method:"POST",body:JSON.stringify({email:$("#email-reset-address").value})});setStatus("#email-reset-request-status",result.message);}\n catch(error){setStatus("#email-reset-request-status",error.message);}finally{button.disabled=false;}\n});\n$("#email-token-reset-form").addEventListener("submit",async event=>{\n event.preventDefault();const button=event.submitter;button.disabled=true;setStatus("#email-token-reset-status","");\n try{const result=await api("/api/citizen/reset-password",{method:"POST",body:JSON.stringify({token:window.emailResetToken,newPassword:$("#email-new-password").value})});$("#email-new-password").value="";window.emailResetToken=null;setStatus("#email-token-reset-status",result.message);showTab("login");}\n catch(error){setStatus("#email-token-reset-status",error.message);}finally{button.disabled=false;}\n});\n$("#reset-form").addEventListener("submit",async event=>{
  event.preventDefault();const button=event.submitter;button.disabled=true;setStatus("#reset-status","");
  try{const result=await api("/api/citizen/reset-password",{method:"POST",body:JSON.stringify({email:$("#reset-email").value,recoveryCode:$("#recovery-code").value,newPassword:$("#new-password").value})});setStatus("#reset-status",result.message);$("#new-password").value="";$("#recovery-code").value="";}
  catch(error){setStatus("#reset-status",error.message);}finally{button.disabled=false;}
@@ -102,8 +102,8 @@ async function loadNotifications(){
   }
  }catch(error){list.replaceChildren(element("p","status",error.message));}
 }
-async function checkSession(){
+async function processEmailFragment(){\n const params=new URLSearchParams(window.location.hash.slice(1));\n const verifyToken=params.get("verify"),resetToken=params.get("reset");\n if(!verifyToken&&!resetToken)return;\n history.replaceState(null,"",window.location.pathname+window.location.search);\n if(verifyToken){\n  try{const result=await api("/api/citizen/verify-email",{method:"POST",body:JSON.stringify({token:verifyToken})});setStatus("#email-link-status",result.message);}\n  catch(error){setStatus("#email-link-status",error.message);}\n }else if(resetToken){window.emailResetToken=resetToken;showTab("email-token-reset");}\n}\n$("#verify-email").addEventListener("click",async()=>{const button=$("#verify-email");button.disabled=true;setStatus("#verification-status","");try{const result=await api("/api/citizen/request-verification",{method:"POST",body:"{}"});setStatus("#verification-status",result.message);if(result.verified)button.hidden=true;}catch(error){setStatus("#verification-status",error.message);}finally{button.disabled=false;}});\nasync function checkSession(){
  try{const result=await api("/api/citizen/session");if(result.authenticated)showDashboard(result.citizen);else showAuth();}
  catch{showAuth();}
 }
-checkSession();
+processEmailFragment().finally(checkSession);
