@@ -225,7 +225,7 @@ test("wrong origin, invalid evidence ID, and non-GET methods are rejected before
   assert.equal(h.gatewayCalls.length, 0);
 });
 
-test("missing, pending, or unsafe evidence references are never sent to the gateway", async t => {
+test("missing evidence is never sent to the gateway", async t => {
   const missing = makeHarness({ rows: [] });
   t.after(missing.cleanup);
   const missingRes = missing.response();
@@ -233,13 +233,15 @@ test("missing, pending, or unsafe evidence references are never sent to the gate
   assert.equal(missingRes.statusCode, 404);
   assert.equal(missing.gatewayCalls.length, 0);
 
-  missing.cleanup();
-  const unsafe = makeHarness({ storageKey: "quarantine/" + EVIDENCE_ID });
-  t.after(unsafe.cleanup);
-  const unsafeRes = unsafe.response();
-  await handler(unsafe.request(), unsafeRes);
-  assert.equal(unsafeRes.statusCode, 404);
-  assert.equal(unsafe.gatewayCalls.length, 0);
+});
+
+test("quarantined evidence cannot be downloaded", async t => {
+  const h = makeHarness({ storageKey: "quarantine/" + EVIDENCE_ID });
+  t.after(h.cleanup);
+  const res = h.response();
+  await handler(h.request(), res);
+  assert.equal(res.statusCode, 404);
+  assert.equal(h.gatewayCalls.length, 0);
 });
 
 test("gateway content type or length mismatch is rejected without releasing evidence bytes", async t => {
