@@ -33,8 +33,10 @@ module.exports = async function handler(req, res) {
     return res.status(503).json({ error: "Private evidence deletion is not configured" });
   }
 
+  let sql;
+  let evidence;
   try {
-    const sql = neon(process.env.ADMIN_DATABASE_URL);
+    sql = neon(process.env.ADMIN_DATABASE_URL);
     const rows = await sql`
       SELECT id, report_id, storage_key
       FROM public.evidence_files
@@ -42,7 +44,7 @@ module.exports = async function handler(req, res) {
       LIMIT 1
     `;
     if (!rows || rows.length !== 1) return res.status(404).json({ error: "Evidence was not found" });
-    const evidence = rows[0];
+    evidence = rows[0];
     if (!STORAGE_KEY.test(String(evidence.storage_key || ""))
         || (evidence.storage_key !== "quarantine/" + id && evidence.storage_key !== "evidence/" + id)) {
       return res.status(409).json({ error: "Evidence storage reference is invalid; deletion was stopped" });
@@ -68,6 +70,10 @@ module.exports = async function handler(req, res) {
       SELECT report_id FROM audit_event
     `;
     if (!removed || removed.length !== 1) {
+      await sql`
+        UPDATE public.evidence_files SET scan_claim_token = NULL, scan_claimed_at = NULL
+        WHERE id = ${id} AND scan_claim_token = ${evidence.scan_claim_token}
+      `;
       return res.status(409).json({ error: "Evidence metadata changed before deletion could be recorded" });
     }
     return res.status(200).json({ deleted: true, audited: true });
