@@ -30,6 +30,7 @@
     applyTranslations(document);
     button.textContent = next === "bn" ? "EN" : "বাংলা";
     button.setAttribute("aria-label", next === "bn" ? "Switch to English" : "বাংলায় পরিবর্তন করুন");
+    updateMenuLabel();
     document.title = next === "bn"
       ? "হাইমচর জনস্বার্থ ও দুর্নীতি পর্যবেক্ষণ | Haimechar Public Accountability"
       : "Haimechar Public Accountability Portal | Haimchar, Chandpur";
@@ -39,17 +40,21 @@
 
   button.addEventListener("click", () => setLanguage(language === "bn" ? "en" : "bn"));
 
+  function updateMenuLabel() {
+    menuButton.setAttribute("aria-label", nav.classList.contains("is-open")
+      ? (language === "bn" ? "মেনু বন্ধ করুন" : "Close navigation menu")
+      : (language === "bn" ? "মেনু খুলুন" : "Open navigation menu"));
+  }
+
   function closeMenu() {
     nav.classList.remove("is-open");
     menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", language === "bn" ? "মেনু খুলুন" : "Open navigation menu");
+    updateMenuLabel();
   }
   menuButton.addEventListener("click", () => {
     const isOpen = nav.classList.toggle("is-open");
     menuButton.setAttribute("aria-expanded", String(isOpen));
-    menuButton.setAttribute("aria-label", isOpen
-      ? (language === "bn" ? "মেনু বন্ধ করুন" : "Close navigation menu")
-      : (language === "bn" ? "মেনু খুলুন" : "Open navigation menu"));
+    updateMenuLabel();
   });
   nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
   document.addEventListener("keydown", (event) => {
