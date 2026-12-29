@@ -108,3 +108,19 @@ Still outstanding before public launch:
 The site is an independent citizen initiative, not a government body or official Anti-Corruption Commission intake channel. It is not an emergency or law-enforcement service. For urgent or formal complaints, use the relevant official authority's own reporting channel.
 
 No real cases, statistics, officials, partners or endorsements are included. Public reports remain empty until independently verified and approved.
+
+## Transactional email (Resend)
+
+Haimchar sends account and report-notification email through Resend. Application code writes messages to the private PostgreSQL `email_outbox`; an authenticated Vercel Cron endpoint dispatches them through the Resend API. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
+
+Migration `010_resend_email_outbox.sql` creates the outbox. It is included in the citizen-account feature branch and must be rehearsed on an isolated Neon branch before production application.
+
+Configure these Vercel environment variables on the appropriate public/admin deployment environments before enabling delivery:
+
+- `RESEND_API_KEY`: a server-side Resend API key with sending permission for the verified domain.
+- `EMAIL_FROM`: a sender address on the verified Resend domain, optionally with a display name (for example, `Haimchar <noreply@example.org>`).
+- `EMAIL_REPLY_TO`: optional monitored reply address.
+- `ADMIN_DATABASE_URL`: the least-privilege admin database connection used by the private email queue.
+- `CRON_SECRET`: a long random secret used to authenticate `/api/email-dispatch`.
+
+Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `vercel.json`; no production deployment or database migration is performed by this feature branch.
