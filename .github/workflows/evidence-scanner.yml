@@ -54,6 +54,7 @@ on:
       - "api/_lib/bouncer-scanner.test.js"
       - "cloudflare/evidence-gateway/**"
       - "admin/api/evidence-download.js"
+      - "admin/tests/evidence-download.test.js"
       - "admin/api/evidence-delete.js"
       - "admin/api/evidence-rescan.js"
       - "tests/admin-evidence-rescan.test.js"
