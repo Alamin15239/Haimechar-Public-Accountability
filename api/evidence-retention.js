@@ -41,6 +41,7 @@ function createEvidenceRetentionHandler(dependencies = {}) {
       return res.status(503).json({ error: "Evidence retention is not configured" });
     }
 
+    const startedAt = Date.now();
     try {
       const sql = neonImpl(env.DATABASE_URL);
       const gateway = {
@@ -58,6 +59,17 @@ function createEvidenceRetentionHandler(dependencies = {}) {
 
       const retention = await retentionImpl(gateway);
       const failed = quarantineCleanup.failed + retention.failed;
+      const summary = {
+        event: "evidence_retention_completed",
+        policyDays: 90,
+        durationMs: Math.max(0, Date.now() - startedAt),
+        quarantineCleanup,
+        retention,
+        failed
+      };
+      if (typeof logger.info === "function") {
+        logger.info("Evidence retention completed", JSON.stringify(summary));
+      }
       return res.status(failed ? 207 : 200).json({
         ok: failed === 0,
         policyDays: 90,
@@ -65,7 +77,7 @@ function createEvidenceRetentionHandler(dependencies = {}) {
         retention
       });
     } catch (error) {
-      logger.error("Evidence retention task failed:", error?.message || "unknown error");
+      logger.error("Evidence retention task failed; inspect sanitized function diagnostics.");
       return res.status(503).json({ error: "Evidence retention task could not complete" });
     }
   };
