@@ -18,10 +18,12 @@ const prose = migration.replace(/^--\s?/gm, "");
 test("migrations remain ordered and the replay-protection migration follows 006", () => {
   const files = fs.readdirSync(path.join(root, "db/migrations")).filter((f) => f.endsWith(".sql")).sort();
   const index = files.indexOf("009_citizen_accounts.sql");
-  assert.ok(index === files.length - 1, "009 is the newest migration");
+  assert.ok(index > 0, "009 citizen migration exists after earlier migrations");
   assert.equal(files[index - 3], "006_ai_evidence_verification.sql");
   assert.equal(files[index - 2], "007_report_submission_key.sql");
   assert.equal(files[index - 1], "008_admin_session_revocation.sql");
+  assert.equal(files[index + 1], "010_resend_email_outbox.sql");
+  assert.equal(files.at(-1), "010_resend_email_outbox.sql");
 });
 
 test("the submission key column and its unique index are idempotent and nullable", () => {
