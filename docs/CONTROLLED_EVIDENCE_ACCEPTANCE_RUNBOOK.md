@@ -83,3 +83,12 @@ Read-only checks performed against the current production configuration:
 - Runtime log search over the latest 50 minutes found no evidence-retention function log entries. This is not proof that the daily retention job has never run; its schedule is 02:30 UTC and the available runtime-log window is limited.
 
 These observations are a point-in-time snapshot, not a launch approval. Do not infer a successful R2 upload, Bouncer scan, promotion, admin download, or retention deletion from these checks.
+
+
+## 7. Retention schedule and operational observability — 2026-12-29
+
+- Repository configuration declares the Vercel Cron route `/api/evidence-retention` at `30 2 * * *` (02:30 UTC daily).
+- The route requires an exact Bearer `CRON_SECRET`, uses no-store response headers, runs quarantine-copy cleanup before 90-day retention, and reports partial failures with HTTP 207.
+- Each completed invocation emits a structured, credential-free summary containing policy days, duration, examined/cleaned/deleted/skipped/failed counts. Function logs must be checked after the scheduled window to establish actual execution; repository configuration alone does not prove Vercel ran the job.
+- Failed attempts are represented by per-evidence audit events and prioritized on later runs. Retry execution is bounded to 12 retry candidates plus new candidates, with five concurrent workers.
+- A successful CI run validates handler behavior only. It does not prove the production Cron trigger, CRON_SECRET configuration, R2 cleanup, or Neon audit writes.
