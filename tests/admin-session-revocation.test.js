@@ -43,4 +43,4 @@ test("logout revokes the matching hashed session",async()=>{
  await createRevokeSession({neonImpl:db.neonImpl})(nonce);
  assert.equal(db.getArgs()[0],sessionHash(nonce));
 });
-for(const [key,value] of Object.entries(saved)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
+test("restores environment variables after the suite",()=>{for(const [key,value] of Object.entries(saved)){if(value===undefined)delete process.env[key];else process.env[key]=value;}});
