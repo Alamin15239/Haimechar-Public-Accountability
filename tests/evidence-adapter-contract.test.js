@@ -77,3 +77,12 @@ test("does not allow observations to claim non-review-only status", () => {
     images: [{ evidenceId, leftHash: "0000000000000000", rightHash: "0000000000000000" }]
   }), /review-only/);
 });
+
+test("rejects evidence batches larger than the configured bound", () => {
+  const tooMany = Array.from({ length: 51 }, (_, index) =>
+    "123e4567-e89b-42d3-a456-" + String(index).padStart(12, "0")
+  );
+  assert.throws(() => collectEvidenceAdapterFindings({
+    reportId, allowedEvidenceIds: tooMany
+  }), /between 1 and 50/);
+});
