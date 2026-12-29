@@ -41,12 +41,13 @@ The public API uses the least-privilege runtime database role. The private admin
 
 ## Submission status and privacy
 
-The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but the **public form remains disabled**. `REPORT_INTAKE_PUBLIC_FORM_ENABLED` must remain unset/false until a separate public-launch approval. The server-side intake and evidence feature flags have been enabled for controlled validation; this does not expose the public form or establish launch readiness.
+The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but the **public form and report API remain closed** until a separate public-launch approval. `REPORT_INTAKE_PUBLIC_FORM_ENABLED` must remain unset/false until then. The browser keeps the form hidden, and `POST /api/reports` also rejects direct requests unless this same explicit launch flag is true. Server-side credentials may be preconfigured for readiness checks, but they do not open the report API or establish launch readiness.
 
 The browser asks `GET /api/config` and reveals the form only when the server answers `formExposed: true`, which requires the intake settings and the separate launch flag. With JavaScript disabled, a failed config request or a missing launch flag, the form stays hidden.
 
 The submission API requires:
 - Explicit `REPORT_INTAKE_ENABLED=true`.
+- Explicit `REPORT_INTAKE_PUBLIC_FORM_ENABLED=true`; without it, direct API requests are rejected before Turnstile, rate-limit or database work.
 - `DATABASE_URL` for the least-privilege runtime role.
 - Cloudflare Turnstile site and secret keys, with server-side hostname verification.
 - A server-only `RATE_LIMIT_HMAC_SECRET` (at least 32 bytes).
