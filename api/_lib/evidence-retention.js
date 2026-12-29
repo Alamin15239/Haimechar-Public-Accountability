@@ -65,6 +65,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
           AND event.note = 'Retention deletion attempt failed for evidence ' || evidence.id::text || '.'
       ) AS attempts ON TRUE
       WHERE evidence.uploaded_at <= now() - interval '90 days'
+        AND (evidence.scan_claimed_at IS NULL OR evidence.scan_claimed_at < now() - interval '5 minutes')
     ),
     new_candidates AS (
       SELECT id, report_id, storage_key, uploaded_at, last_attempt_at
@@ -120,7 +121,22 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
       return;
     }
 
+    let claimToken;
     try {
+      // Reserve the row before touching storage so retention cannot race a rescan.
+      const claims = await sql`
+        UPDATE public.evidence_files
+        SET scan_claim_token = gen_random_uuid(), scan_claimed_at = now()
+        WHERE id = ${item.id}
+          AND report_id = ${item.report_id}
+          AND storage_key = ${item.storage_key}
+          AND uploaded_at <= now() - interval '90 days'
+          AND (scan_claimed_at IS NULL OR scan_claimed_at < now() - interval '5 minutes')
+        RETURNING scan_claim_token
+      `;
+      if (!claims || claims.length !== 1) return;
+      claimToken = claims[0].scan_claim_token;
+
       // Promotion copies quarantine/{id} to evidence/{id}. Delete both
       // namespaces so a partial promotion cannot leave an untracked R2 object.
       const keys = ["quarantine/" + item.id, "evidence/" + item.id];
@@ -146,6 +162,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
             AND report_id = ${item.report_id}
             AND storage_key = ${item.storage_key}
             AND uploaded_at <= now() - interval '90 days'
+            AND scan_claim_token = ${claimToken}
           RETURNING report_id
         ),
         audit_event AS (
@@ -163,6 +180,15 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl
         result.failed += 1;
       }
     } catch {
+      if (claimToken) {
+        try {
+          await sql`
+            UPDATE public.evidence_files
+            SET scan_claim_token = NULL, scan_claimed_at = NULL
+            WHERE id = ${item.id} AND scan_claim_token = ${claimToken}
+          `;
+        } catch { /* stale claims expire and can be retried */ }
+      }
       await recordFailure(item);
       result.failed += 1;
     }
