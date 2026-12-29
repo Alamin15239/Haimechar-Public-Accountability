@@ -30,7 +30,7 @@ async function runVerification(req, res, actor) {
     const evidence = await sql`
       SELECT id AS evidence_id,report_id,sha256_hex,scan_status
       FROM public.evidence_files WHERE report_id=${reportId}
-      ORDER BY uploaded_at DESC LIMIT 50
+      ORDER BY uploaded_at DESC, id DESC LIMIT 50
     `;
     const duplicateEvidence = await sql`
       SELECT current.id AS evidence_id, other.report_id AS related_report_id
@@ -39,6 +39,7 @@ async function runVerification(req, res, actor) {
         ON other.sha256_hex=current.sha256_hex AND other.id<>current.id
       WHERE current.report_id=${reportId}
         AND current.sha256_hex IS NOT NULL
+      ORDER BY current.uploaded_at DESC, current.id DESC, other.id DESC
       LIMIT 100
     `;
     const similarReports = await sql`
@@ -46,7 +47,7 @@ async function runVerification(req, res, actor) {
       WHERE id<>${reportId}
         AND (lower(trim(title))=lower(trim(${reports[0].title}))
           OR lower(trim(description))=lower(trim(${reports[0].description})))
-      ORDER BY submitted_at DESC LIMIT 20
+      ORDER BY submitted_at DESC, id DESC LIMIT 20
     `;
 
     const findings = buildDeterministicFindings({
@@ -118,7 +119,7 @@ async function readFindings(req, res) {
       SELECT id,status,engine_version,requested_by,started_at,completed_at,summary,created_at
       FROM public.report_verification_runs
       WHERE report_id=${reportId}
-      ORDER BY created_at DESC LIMIT 10
+      ORDER BY created_at DESC, id DESC LIMIT 10
     `;
     // The admin UI displays the newest run's status beside its findings. Scope
     // findings to that run so older results cannot be mistaken for current ones.
@@ -130,9 +131,9 @@ async function readFindings(req, res) {
         AND run_id=(
           SELECT id FROM public.report_verification_runs
           WHERE report_id=${reportId}
-          ORDER BY created_at DESC LIMIT 1
+          ORDER BY created_at DESC, id DESC LIMIT 1
         )
-      ORDER BY created_at DESC LIMIT 100
+      ORDER BY created_at DESC, id DESC LIMIT 150
     ` : [];
     return res.status(200).json({ runs, findings });
   } catch (error) {
