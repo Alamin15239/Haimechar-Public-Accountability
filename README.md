@@ -111,7 +111,9 @@ No real cases, statistics, officials, partners or endorsements are included. Pub
 
 ## Transactional email (Resend)
 
-Haimchar sends account and report-notification email through Resend. Application code writes messages to the private PostgreSQL `email_outbox`; an authenticated Vercel Cron endpoint dispatches them through the Resend API. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
+Haimchar currently queues report-status notification email for citizen accounts whose email address has been verified. Application code writes messages to the private PostgreSQL `email_outbox`; an authenticated Vercel Cron endpoint dispatches them through the Resend API. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
+
+Email verification and email-based password reset are not implemented yet. Account recovery currently uses one-time recovery codes shown at registration; users must save them securely.
 
 Migration `010_resend_email_outbox.sql` creates the outbox. It is included in the citizen-account feature branch and must be rehearsed on an isolated Neon branch before production application.
 
