@@ -60,7 +60,7 @@ test("rejects unknown, verdict-like, and unapproved fields", () => {
   assert.throws(() => prepareEvidenceFindingRows({
     runId, batch: { ...makeBatch(), verdict: "false" },
     allowedEvidenceIds: [evidenceId]
-  }), /review-only/);
+  }), /Unrecognized batch field/);
 });
 
 test("validates severity, confidence, text limits, and source URL", () => {
