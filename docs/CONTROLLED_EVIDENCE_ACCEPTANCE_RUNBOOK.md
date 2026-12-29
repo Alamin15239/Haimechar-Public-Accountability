@@ -92,3 +92,41 @@ These observations are a point-in-time snapshot, not a launch approval. Do not i
 - Each completed invocation emits a structured, credential-free summary containing policy days, duration, examined/cleaned/deleted/skipped/failed counts. Function logs must be checked after the scheduled window to establish actual execution; repository configuration alone does not prove Vercel ran the job.
 - Failed attempts are represented by per-evidence audit events and prioritized on later runs. Retry execution is bounded to 12 retry candidates plus new candidates, with five concurrent workers.
 - A successful CI run validates handler behavior only. It does not prove the production Cron trigger, CRON_SECRET configuration, R2 cleanup, or Neon audit writes.
+
+
+## 8. Isolated acceptance resource readiness audit — 2026-12-29
+
+Read-only infrastructure inspection found that the isolated acceptance environment is **not provisioned**. Do not start the end-to-end workflow yet.
+
+### Neon
+
+- The project currently has the production `main` branch and two child branches: `rehearsal-migration-007-20261229` and `mcp-migration-2026-12-27T10-40-50`.
+- Both child branches have `main` as their parent and were initialized with `parent-data`. Their logical sizes are close to the parent branch. Treat them as production-derived copies and do not use them for synthetic acceptance or grant them test credentials.
+- Their schema trees are not a substitute for a data-isolation check. No row contents were inspected during this audit.
+- Provision a dedicated schema-only branch if the Neon feature and required schema setup are available, or a separate Neon project populated from reviewed migrations only. Do not create a normal parent-data branch for this purpose.
+
+### Cloudflare R2 and gateway
+
+- The account currently lists only `haimechar-private-evidence`; no separate R2 test bucket exists.
+- The deployed `haimechar-evidence-gateway` worker is bound to `haimechar-private-evidence`. It must not be repointed for testing because that would change the production gateway.
+- The production bucket's managed `r2.dev` public domain is disabled.
+- Its CORS policy currently allows the production public Vercel origin only. A separate test bucket needs a narrowly scoped CORS rule for the approved private test origin.
+- The production bucket has 90-day lifecycle deletion rules for both `evidence/` and `quarantine/`, in addition to the application retention workflow. Do not use it for test objects.
+
+### Vercel and scanner credentials
+
+- The public project's inspected environment-variable metadata shows `BOUNCER_API_KEY` configured for production only; no preview/development Bouncer test key was present.
+- A dedicated provider-issued test credential and quota are still required. Do not copy, reveal, or reuse the production scanner key.
+- No test deployment was created. The existing deployment quota restriction remains in force; use an approved local/private execution target or separately authorize a protected test deployment only after the isolated resources exist.
+
+### Provisioning gate
+
+Before any live synthetic transaction, provision and independently verify all of the following:
+
+1. A schema-only Neon branch or separate test project with reviewed migrations, isolated runtime/admin roles, and no production rows.
+2. A new private R2 test bucket and a separate test gateway worker bound only to that bucket.
+3. Test-only Vercel/local environment configuration with test database, test gateway URL/secret, and provider-issued Bouncer test key.
+4. An access-protected execution origin and matching restrictive CORS allowlist.
+5. A written cleanup plan and test IDs; verify the test gateway cannot address the production bucket.
+
+This audit performed reads only. It created no branches, buckets, workers, credentials, deployments, or database records, and made no production configuration changes.
