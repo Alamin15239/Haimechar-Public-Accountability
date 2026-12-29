@@ -122,3 +122,18 @@ GRANT UPDATE (citizen_id) ON public.reports TO haimechar_runtime;
 DROP POLICY IF EXISTS runtime_reports_owner_link ON public.reports;
 CREATE POLICY runtime_reports_owner_link ON public.reports
   FOR UPDATE TO haimechar_runtime USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.citizen_auth_attempts (
+  id bigserial PRIMARY KEY,
+  fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
+  attempted_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS citizen_auth_attempts_fingerprint_time_idx
+  ON public.citizen_auth_attempts(fingerprint, attempted_at DESC);
+ALTER TABLE public.citizen_auth_attempts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL PRIVILEGES ON public.citizen_auth_attempts FROM PUBLIC;
+GRANT SELECT, INSERT, DELETE ON public.citizen_auth_attempts TO haimechar_runtime;
+GRANT USAGE, SELECT ON SEQUENCE public.citizen_auth_attempts_id_seq TO haimechar_runtime;
+DROP POLICY IF EXISTS citizen_auth_attempts_runtime ON public.citizen_auth_attempts;
+CREATE POLICY citizen_auth_attempts_runtime ON public.citizen_auth_attempts
+  TO haimechar_runtime USING (true) WITH CHECK (true);
