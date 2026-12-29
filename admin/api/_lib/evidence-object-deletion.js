@@ -11,6 +11,7 @@ async function deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId, fe
 
   const base = gatewayUrl.replace(/\/+$/, "");
   const deleted = [];
+  // The caller validates that the database storage key matches this UUID.
   // A promotion can leave both namespaces populated if a later DB or cleanup
   // step failed. Confirm both idempotent deletes before removing DB metadata.
   for (const objectKey of ["quarantine/" + evidenceId, "evidence/" + evidenceId]) {
