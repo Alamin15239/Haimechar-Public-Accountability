@@ -37,8 +37,15 @@ test("verification finding types remain review observations, not verdict labels"
 });
 
 test("evidence analysis schema avoids storing raw OCR text", () => {
-  assert.match(migration, /ocr_text_sha256 text/);
-  assert.match(migration, /ocr_character_count integer/);
-  assert.doesNotMatch(migration, /\\bocr_text\\s+text\\b/i);
+  assert.match(migration, /ocr_text_sha256 text CHECK \(ocr_text_sha256 IS NULL OR ocr_text_sha256 ~ '\^\[a-f0-9\]\{64\}\$'\)/);
+  assert.match(migration, /ocr_character_count integer CHECK \(ocr_character_count IS NULL OR ocr_character_count BETWEEN 0 AND 20000\)/);
+  assert.doesNotMatch(migration, /\bocr_text\s+text\b/i);
   assert.match(migration, /Raw OCR text is intentionally not persisted/);
+});
+
+test("evidence analysis table definition is complete and appears only once", () => {
+  const tableDefinitions = migration.match(/CREATE TABLE IF NOT EXISTS public\.evidence_analysis\s*\(/gi) || [];
+  assert.equal(tableDefinitions.length, 1, "evidence_analysis must have exactly one table definition");
+  assert.match(migration, /ocr_text_sha256[^\n]*\n\s*ocr_character_count integer[^\n]*\n\s*metadata_observations jsonb/);
+  assert.doesNotMatch(migration, /\),\s*ocr_character_count integer/i);
 });
