@@ -4,6 +4,7 @@ const {
   neon, normalizeEmail, validEmail, passwordHash, createRecoveryCodes,
   hashSecret, setCookie, originAllowed, PASSWORD_MIN, PASSWORD_MAX
 } = require("../_lib/citizen-auth");
+const { issueAndQueue } = require("../_lib/citizen-email");
 
 function fingerprint(email, req, env) {
   if (typeof env.CITIZEN_AUTH_SECRET !== "string" || Buffer.byteLength(env.CITIZEN_AUTH_SECRET) < 32) {
@@ -80,13 +81,17 @@ module.exports = async function registerCitizen(req, res) {
 
     if (!rows.length) throw new Error("Registration transaction did not complete");
     const citizen = rows[0];
+    let verificationQueued = false;
+    try { verificationQueued = (await issueAndQueue(sql, citizen, "verify_email")).queued; }
+    catch (mailError) { console.error("Initial citizen verification queue failed:", mailError?.code || "queue error"); }
     setCookie(res, token);
     return res.status(201).json({
       created: true,
       citizen: { id: citizen.id, email: citizen.email, name: citizen.display_name },
       recoveryCodes,
       emailVerified: false,
-      notice: "Save these recovery codes now. They are shown only once. Email is not verified, so email notifications are not active yet."
+      verificationQueued,
+      notice: "Save these recovery codes now. They are shown only once. Verify your email to enable email notifications."
     });
   } catch (error) {
     if (error?.code === "23505") return res.status(409).json({ error: "An account with this email already exists." });
