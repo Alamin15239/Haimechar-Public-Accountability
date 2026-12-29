@@ -1,7 +1,8 @@
-const intakeConfigured = () => process.env.REPORT_INTAKE_ENABLED === "true"
-  && Boolean(process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY)
-  && typeof process.env.RATE_LIMIT_HMAC_SECRET === "string"
-  && Buffer.byteLength(process.env.RATE_LIMIT_HMAC_SECRET, "utf8") >= 32;
+// Public, non-secret configuration consumed by the browser. This endpoint is the
+// single fail-closed switch for the public report form: the form is only
+// exposed when every server-side intake requirement is configured AND the owner
+// has explicitly opened the public form with REPORT_INTAKE_PUBLIC_FORM_ENABLED=true.
+const { intakeConfigured, publicFormEnabled } = require("./_lib/intake-config");
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -11,8 +12,13 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
   const enabled = intakeConfigured();
+  const exposed = publicFormEnabled();
   return res.status(200).json({
     intakeEnabled: enabled,
-    turnstileSiteKey: enabled ? process.env.TURNSTILE_SITE_KEY : null
+    formExposed: exposed,
+    turnstileSiteKey: exposed ? process.env.TURNSTILE_SITE_KEY : null
   });
 };
+
+module.exports.intakeConfigured = intakeConfigured;
+module.exports.publicFormEnabled = publicFormEnabled;
