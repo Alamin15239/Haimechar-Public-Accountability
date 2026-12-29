@@ -11,8 +11,8 @@ function clientAddress(req) {
   return isIP(address) ? address : null;
 }
 
-async function consumeSubmissionSlot(sql, req) {
-  const secret = process.env.RATE_LIMIT_HMAC_SECRET;
+async function consumeSubmissionSlot(sql, req, env = process.env) {
+  const secret = env.RATE_LIMIT_HMAC_SECRET;
   if (typeof secret !== "string" || Buffer.byteLength(secret, "utf8") < 32) {
     throw new Error("Submission rate-limit secret is not configured");
   }
