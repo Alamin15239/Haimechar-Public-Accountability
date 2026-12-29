@@ -10,8 +10,15 @@ function validDate(value) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function todayUtc() {
-  return new Date().toISOString().slice(0, 10);
+function todayBangladesh(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
 }
 
 function validateReportPayload(body, options = {}) {
@@ -58,9 +65,8 @@ function validateReportPayload(body, options = {}) {
   if (incidentDate && !validDate(incidentDate)) {
     return { error: "Invalid incident date." };
   }
-  // An observation that has not happened yet cannot be assessed. Bangladesh is
-  // UTC+6, so a date later than today's UTC date is in the future everywhere locally.
-  if (incidentDate && incidentDate > (options.today || todayUtc())) {
+  // Incident dates are entered in Bangladesh local time, not UTC.
+  if (incidentDate && incidentDate > (options.today || todayBangladesh())) {
     return { error: "Incident date cannot be in the future." };
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -85,4 +91,4 @@ function validateReportPayload(body, options = {}) {
   };
 }
 
-module.exports = { validateReportPayload, SUBMISSION_KEY_PATTERN };
+module.exports = { validateReportPayload, SUBMISSION_KEY_PATTERN, todayBangladesh };

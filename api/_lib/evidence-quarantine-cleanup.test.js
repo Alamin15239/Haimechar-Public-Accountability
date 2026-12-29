@@ -31,6 +31,25 @@ function makeSql({ markerError, markerRows = [{ id: 1 }], candidates = [candidat
   return sql;
 }
 
+test("rejects unsafe gateway URLs before database or network access", async () => {
+  for (const gatewayUrl of [
+    "http://gateway.example",
+    "https://user:pass@gateway.example",
+    "https://gateway.example?token=unsafe",
+    "https://gateway.example#fragment"
+  ]) {
+    let databaseCalls = 0;
+    let networkCalls = 0;
+    const sql = async () => { databaseCalls += 1; return []; };
+    await assert.rejects(deleteQuarantineCopy({
+      sql, gatewayUrl, gatewaySecret: SECRET,
+      fetchImpl: async () => { networkCalls += 1; return Response.json({ ok: true }); }
+    }), /gateway is not configured/);
+    assert.equal(databaseCalls, 0);
+    assert.equal(networkCalls, 0);
+  }
+});
+
 test("cleanup batch is bounded and only clean evidence records with matching UUID keys qualify", () => {
   assert.equal(BATCH_SIZE, 25);
   assert.equal(CONCURRENCY, 5);

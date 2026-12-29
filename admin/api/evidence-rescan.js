@@ -5,15 +5,42 @@ const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
 const { scanWithBouncer } = require("./_lib/bouncer-scanner");
 const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
+const { validateGatewayUrl } = require("./_lib/evidence-object-deletion");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STORAGE_KEY = /^quarantine\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 const GATEWAY_TIMEOUT_MS = 20000;
 
+async function readLimitedGatewayBody(body, expectedSize) {
+  if (!body || !Number.isSafeInteger(expectedSize)
+      || expectedSize < 1 || expectedSize > MAX_EVIDENCE_BYTES) {
+    throw new Error("Private evidence response size is invalid");
+  }
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      total += chunk.length;
+      if (total > expectedSize || total > MAX_EVIDENCE_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw new Error("Private evidence response exceeded its verified size");
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total !== expectedSize) throw new Error("Private evidence response size did not match metadata");
+  return Buffer.concat(chunks, total);
+}
+
 function gatewayConfig() {
-  return typeof process.env.R2_UPLOAD_GATEWAY_URL === "string"
-    && process.env.R2_UPLOAD_GATEWAY_URL.startsWith("https://")
+  return Boolean(validateGatewayUrl(process.env.R2_UPLOAD_GATEWAY_URL))
     && typeof process.env.R2_UPLOAD_GATEWAY_SECRET === "string"
     && process.env.R2_UPLOAD_GATEWAY_SECRET.length >= 32
     && typeof process.env.BOUNCER_API_KEY === "string"
@@ -73,7 +100,7 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
   if (!config()) return res.status(503).json({ error: "Administrator access is not configured" });
-  const actor = requireAdmin(req, res);
+  const actor = await requireAdmin(req, res);
   if (!actor) return;
   if (!originAllowed(req)) return res.status(403).json({ error: "Origin not allowed" });
 
@@ -120,12 +147,11 @@ module.exports = async function handler(req, res) {
     if (!readResponse.ok) throw new Error("Private quarantine object could not be retrieved");
     const responseType = String(readResponse.headers.get("X-Evidence-Content-Type") || "");
     const responseSize = Number(readResponse.headers.get("X-Evidence-Size") || 0);
-    const bytes = Buffer.from(await readResponse.arrayBuffer());
-    if (bytes.length !== Number(claimed.size_bytes)
-        || responseSize !== Number(claimed.size_bytes)
-        || responseType !== claimed.content_type) {
+    if (responseSize !== Number(claimed.size_bytes) || responseType !== claimed.content_type) {
+      if (readResponse.body) await readResponse.body.cancel().catch(() => {});
       throw new Error("Stored evidence size or content type did not match its metadata");
     }
+    const bytes = await readLimitedGatewayBody(readResponse.body, Number(claimed.size_bytes));
 
     const inspected = inspectEvidence(bytes, responseType, claimed.original_filename);
     const actualHash = crypto.createHash("sha256").update(inspected.bytes).digest("hex");
@@ -236,3 +262,5 @@ module.exports = async function handler(req, res) {
     });
   }
 };
+
+module.exports.readLimitedGatewayBody = readLimitedGatewayBody;

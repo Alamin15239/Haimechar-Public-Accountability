@@ -26,7 +26,8 @@ async function invokeRescan({
   failClaimRelease = false,
   failDeferredAudit = false,
   authMode = "admin",
-  originAllowed = true
+  originAllowed = true,
+  gatewayUrl = "https://gateway.example.test"
 } = {}) {
   const originalFetch = global.fetch;
   const originalLoad = Module._load;
@@ -94,7 +95,7 @@ async function invokeRescan({
 
   for (const [name, value] of Object.entries({
     ADMIN_DATABASE_URL: "postgres://synthetic.invalid/test",
-    R2_UPLOAD_GATEWAY_URL: "https://gateway.example.test",
+    R2_UPLOAD_GATEWAY_URL: gatewayUrl,
     R2_UPLOAD_GATEWAY_SECRET: "synthetic-gateway-secret-with-at-least-32-characters",
     BOUNCER_API_KEY: "bnc_live_synthetic_test_key_123456789"
   })) process.env[name] = value;
@@ -272,4 +273,23 @@ test("request with an invalid Origin is rejected before database or storage acce
   assert.deepEqual(result.sqlCalls, []);
   assert.deepEqual(result.gatewayCalls, []);
   assert.equal(result.scannerCalls, 0);
+});
+
+
+test("invalid private gateway URLs are rejected before database or storage access", async (t) => {
+  for (const gatewayUrl of [
+    "http://gateway.example.test",
+    "https://user:password@gateway.example.test",
+    "https://gateway.example.test?override=1",
+    "https://gateway.example.test#fragment",
+    "not-a-url"
+  ]) {
+    await t.test(gatewayUrl, async () => {
+      const result = await invokeRescan({ gatewayUrl });
+      assert.equal(result.status, 503);
+      assert.deepEqual(result.sqlCalls, []);
+      assert.deepEqual(result.gatewayCalls, []);
+      assert.equal(result.scannerCalls, 0);
+    });
+  }
 });

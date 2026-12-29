@@ -22,8 +22,11 @@ function createTurnstileVerifier(dependencies = {}) {
         signal: AbortSignal.timeout(timeoutMs)
       });
     } catch {
-      // Network failure, DNS failure or timeout: fail closed.
-      return false;
+      // Network failure, DNS failure or timeout is an unavailable verifier,
+      // not evidence that the visitor supplied an invalid token.
+      const unavailable = new Error("Turnstile siteverify unavailable");
+      unavailable.code = "TURNSTILE_UNAVAILABLE";
+      throw unavailable;
     }
     if (!response.ok) {
       // A provider outage is not a failed visitor. Distinguish it from an

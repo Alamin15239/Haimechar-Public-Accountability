@@ -6,6 +6,7 @@ const Module = require("node:module");
 const path = require("node:path");
 const { Writable } = require("node:stream");
 const { once } = require("node:events");
+const crypto = require("node:crypto");
 
 let activeHarness;
 const originalLoad = Module._load;
@@ -104,7 +105,8 @@ function makeHarness(options = {}) {
           storage_key: options.storageKey || OBJECT_KEY,
           original_filename: options.filename || "synthetic report?.pdf",
           content_type: options.contentType || "application/pdf",
-          size_bytes: options.size === undefined ? FILE_BYTES.length : options.size
+          size_bytes: options.size === undefined ? FILE_BYTES.length : options.size,
+          sha256_hex: options.sha256 || crypto.createHash("sha256").update(FILE_BYTES).digest("hex")
         }];
       }
       if (query.includes("INSERT INTO public.report_events")) {
@@ -135,7 +137,7 @@ function makeHarness(options = {}) {
     wasCancelled: () => cancelled,
     makeCancellableUpstream(status = 200) {
       const stream = new ReadableStream({
-        start(controller) { controller.enqueue(FILE_BYTES); },
+        start(controller) { controller.enqueue(FILE_BYTES); controller.close(); },
         cancel() { cancelled = true; }
       });
       return new Response(stream, {
@@ -257,7 +259,7 @@ test("gateway content type or length mismatch is rejected without releasing evid
   assert.equal(res.text(), "");
 });
 
-test("audit failure cancels the upstream stream and releases no evidence bytes", async t => {
+test("audit failure releases no evidence bytes after integrity verification", async t => {
   const h = makeHarness({ auditError: new Error("synthetic audit database failure") });
   t.after(h.cleanup);
   const upstream = h.makeCancellableUpstream();
@@ -272,7 +274,35 @@ test("audit failure cancels the upstream stream and releases no evidence bytes",
   assert.equal(res.statusCode, 503);
   assert.deepEqual(res.body, { error: "Evidence download is temporarily unavailable" });
   assert.equal(res.text(), "");
-  assert.equal(h.wasCancelled(), true);
+  assert.equal(h.wasCancelled(), false);
+});
+
+test("same-size content substitution fails SHA-256 verification before audit or download", async t => {
+  const altered = Buffer.from(FILE_BYTES);
+  altered[altered.length - 1] ^= 1;
+  const h = makeHarness({ body: altered });
+  t.after(h.cleanup);
+  const res = h.response();
+
+  await handler(h.request(), res);
+
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.text(), "");
+  assert.equal(h.sqlCalls.length, 1);
+  assert.equal(h.gatewayCalls.length, 1);
+});
+
+
+test("missing or malformed stored SHA-256 fails closed", async t => {
+  const h = makeHarness({ sha256: "not-a-sha256" });
+  t.after(h.cleanup);
+  const res = h.response();
+
+  await handler(h.request(), res);
+
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.text(), "");
+  assert.equal(h.sqlCalls.length, 1);
 });
 
 

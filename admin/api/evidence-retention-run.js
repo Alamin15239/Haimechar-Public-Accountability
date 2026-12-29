@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
+const { validateGatewayUrl } = require("./_lib/evidence-object-deletion");
 const {
   BATCH_SIZE,
   deleteExpiredEvidence
@@ -20,7 +21,7 @@ module.exports = async function handler(req, res) {
     return res.status(503).json({ error: "Administrator access is not configured" });
   }
 
-  const actor = requireAdmin(req, res);
+  const actor = await requireAdmin(req, res);
   if (!actor) return;
   if (!originAllowed(req)) {
     return res.status(403).json({ error: "Origin not allowed" });
@@ -28,7 +29,7 @@ module.exports = async function handler(req, res) {
 
   const gatewayUrl = process.env.R2_UPLOAD_GATEWAY_URL;
   const gatewaySecret = process.env.R2_UPLOAD_GATEWAY_SECRET;
-  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
+  if (!validateGatewayUrl(gatewayUrl)
       || typeof gatewaySecret !== "string" || gatewaySecret.length < 32
       || typeof process.env.ADMIN_DATABASE_URL !== "string") {
     return res.status(503).json({ error: "Evidence retention is not configured" });

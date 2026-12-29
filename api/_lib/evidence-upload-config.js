@@ -21,4 +21,4 @@ function isEvidenceUploadEnabled(env = process.env) {
     && env.BOUNCER_API_KEY.length >= 20);
 }
 
-module.exports = { isEvidenceUploadEnabled };
+module.exports = { isHttpsUrl, isEvidenceUploadEnabled };

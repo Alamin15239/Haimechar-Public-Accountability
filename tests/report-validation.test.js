@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateReportPayload } = require("../api/_lib/report-validation");
+const { validateReportPayload, todayBangladesh } = require("../api/_lib/report-validation");
 
 const validPayload = () => ({
   category: "public_services",
@@ -104,4 +104,14 @@ test("rejects malformed or non-UUID submission keys", () => {
 test("a null or empty submission key is treated as absent", () => {
   assert.equal(validateReportPayload({ ...validPayload(), submissionKey: null }).value.submissionKey, null);
   assert.equal(validateReportPayload({ ...validPayload(), submissionKey: "  " }).value.submissionKey, null);
+});
+
+test("uses Bangladesh local date when UTC is still on the previous day", () => {
+  const now = new Date("2026-12-28T21:00:00.000Z");
+  assert.equal(todayBangladesh(now), "2026-12-29");
+  const result = validateReportPayload(
+    { ...validPayload(), incidentDate: "2026-12-29" },
+    { today: todayBangladesh(now) }
+  );
+  assert.equal(result.error, undefined);
 });
