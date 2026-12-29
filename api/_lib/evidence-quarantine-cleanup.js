@@ -1,3 +1,5 @@
+const { isHttpsUrl } = require("./evidence-upload-config");
+
 const BATCH_SIZE = 25;
 
 const CONCURRENCY = 5;
@@ -19,7 +21,7 @@ function isCleanEvidenceRecord(item) {
 
 async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl = fetch }) {
   if (typeof sql !== "function") throw new TypeError("Database client is required");
-  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
+  if (!isHttpsUrl(gatewayUrl)
       || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
     throw new Error("Private evidence gateway is not configured");
   }
