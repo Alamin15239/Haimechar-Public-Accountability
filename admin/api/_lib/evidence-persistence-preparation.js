@@ -52,7 +52,7 @@ function prepareEvidenceFindingRows({ runId, batch, allowedEvidenceIds }) {
       || batch.reviewOnly !== true || !Array.isArray(batch.findings)) {
     throw new TypeError("A review-only adapter batch is required");
   }
-  const reportId = requireUuid(batch.report_id, "report_id");
+  const allowedBatchFields = new Set(["report_id", "findings", "findingCount", "reviewOnly"]);\n  for (const key of Object.keys(batch)) {\n    if (!allowedBatchFields.has(key)) throw new TypeError("Unrecognized batch field: " + key);\n  }\n  if (batch.findingCount != null && batch.findingCount !== batch.findings.length) {\n    throw new TypeError("findingCount does not match the findings array");\n  }\n  const reportId = requireUuid(batch.report_id, "report_id");
   if (!Array.isArray(allowedEvidenceIds) || allowedEvidenceIds.length < 1
       || allowedEvidenceIds.length > 50) {
     throw new RangeError("allowedEvidenceIds must contain between 1 and 50 IDs");
