@@ -5,6 +5,7 @@ const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
 const { scanWithBouncer } = require("./_lib/bouncer-scanner");
 const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
+const { validateGatewayUrl } = require("./_lib/evidence-object-deletion");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STORAGE_KEY = /^quarantine\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -12,8 +13,7 @@ const ALLOWED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "im
 const GATEWAY_TIMEOUT_MS = 20000;
 
 function gatewayConfig() {
-  return typeof process.env.R2_UPLOAD_GATEWAY_URL === "string"
-    && process.env.R2_UPLOAD_GATEWAY_URL.startsWith("https://")
+  return Boolean(validateGatewayUrl(process.env.R2_UPLOAD_GATEWAY_URL))
     && typeof process.env.R2_UPLOAD_GATEWAY_SECRET === "string"
     && process.env.R2_UPLOAD_GATEWAY_SECRET.length >= 32
     && typeof process.env.BOUNCER_API_KEY === "string"
