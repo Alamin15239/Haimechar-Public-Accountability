@@ -79,12 +79,14 @@ async function runVerification(req, res, actor) {
       VALUES (${reportId},${actor.email},'ai_verification_run',
         ${"Deterministic verification processing reached finalization. Findings: " + findings.length + ". See the private run record for final status; human review required."})
     `;
-    await sql`
+    const completedRows = await sql`
       UPDATE public.report_verification_runs
       SET status='completed',completed_at=now(),
           summary=${findings.length + " review finding(s); no automated truth determination was made."}
       WHERE id=${runId} AND status='running'
+      RETURNING id
     `;
+    if (!completedRows.length) throw new Error("Verification run could not be finalized");
     return res.status(200).json({
       completed: true, runId, findingsCount: findings.length,
       decision: "human_review_required"
