@@ -47,10 +47,14 @@ module.exports=async function(req,res){
     SELECT id FROM public.citizen_accounts WHERE email_normalized=${email} AND status='active' LIMIT 1
    ), consumed AS (
     UPDATE public.citizen_recovery_codes SET used_at=now()
-    WHERE code_hash=${codeHash} AND used_at IS NULL AND citizen_id=(SELECT id FROM account) RETURNING citizen_id
+    WHERE citizen_id=(SELECT id FROM account) AND used_at IS NULL
+      AND EXISTS (SELECT 1 FROM public.citizen_recovery_codes valid
+        WHERE valid.code_hash=${codeHash} AND valid.used_at IS NULL
+          AND valid.citizen_id=(SELECT id FROM account))
+    RETURNING citizen_id
    ), changed AS (
     UPDATE public.citizen_accounts SET password_hash=${encoded},updated_at=now()
-    WHERE id=(SELECT citizen_id FROM consumed) RETURNING id
+    WHERE id=(SELECT DISTINCT citizen_id FROM consumed) RETURNING id
    ), revoked AS (
     UPDATE public.citizen_sessions SET revoked_at=now()
     WHERE citizen_id=(SELECT id FROM changed) AND revoked_at IS NULL RETURNING session_hash
