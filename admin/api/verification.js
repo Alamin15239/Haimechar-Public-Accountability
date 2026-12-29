@@ -255,7 +255,7 @@ function createVerificationHandler(dependencies = {}) {
     return res.status(405).json({ error: "Method not allowed" });
   }
   if (!config()) return res.status(503).json({ error: "Administrator access is not configured" });
-  const actor = requireAdmin(req, res);
+  const actor = await requireAdmin(req, res);
   if (!actor) return;
   if (req.method === "POST") {
     // A POST that names a finding records a human disposition; any other POST
