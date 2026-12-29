@@ -116,6 +116,7 @@ Read-only infrastructure inspection found that the isolated acceptance environme
 ### Vercel and scanner credentials
 
 - The public project's inspected environment-variable metadata shows `BOUNCER_API_KEY` configured for production only; no preview/development Bouncer test key was present.
+- The private-admin project also has `BOUNCER_API_KEY` configured for production only. Its R2 account, bucket name, and endpoint identifiers are present in production, preview, and development targets, while its gateway URL and shared secret are production-only. These are not a valid isolated test configuration; do not run acceptance from a preview or development deployment.
 - A dedicated provider-issued test credential and quota are still required. Do not copy, reveal, or reuse the production scanner key.
 - No test deployment was created. The existing deployment quota restriction remains in force; use an approved local/private execution target or separately authorize a protected test deployment only after the isolated resources exist.
 
