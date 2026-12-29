@@ -68,7 +68,7 @@ async function requireCitizen(req, res, sql) {
     return null;
   }
   try {
-    const rows = await sql`SELECT a.id,a.email,a.display_name
+    const rows = await sql`SELECT a.id,a.email,a.display_name,a.email_verified_at
       FROM public.citizen_sessions s
       JOIN public.citizen_accounts a ON a.id=s.citizen_id
       WHERE s.session_hash=${hashSecret(token)}
