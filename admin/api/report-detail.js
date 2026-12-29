@@ -3,7 +3,7 @@ module.exports=async function(req,res){
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");
  if(req.method!=="GET"){res.setHeader("Allow","GET");return res.status(405).json({error:"Method not allowed"})}
  if(!config())return res.status(503).json({error:"Administrator access is not configured"});
- if(!requireAdmin(req,res))return;
+ if(!await requireAdmin(req,res))return;
  const id=String(req.query?.id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return res.status(400).json({error:"Invalid case reference"});
  try{
   const sql=neon(process.env.ADMIN_DATABASE_URL);
