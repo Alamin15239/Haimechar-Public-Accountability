@@ -37,6 +37,15 @@ test("issued administrator sessions verify with bounded claims", () => {
   assert.match(data.nonce, /^[0-9a-f]{32}$/);
 });
 
+test("matches the configured administrator email case-insensitively", () => {
+  process.env.ADMIN_EMAIL = "Admin@Example.Test";
+  try {
+    assert.equal(verify(issue("admin@example.test")).email, "admin@example.test");
+  } finally {
+    process.env.ADMIN_EMAIL = "admin@example.test";
+  }
+});
+
 test("rejects signed sessions with missing, invalid or expired claims", () => {
   const base = { email: process.env.ADMIN_EMAIL, exp: Date.now() + 60_000, nonce: "a".repeat(32) };
   for (const data of [
