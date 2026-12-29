@@ -36,7 +36,7 @@ function hashSecret(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
 function createRecoveryCodes(count = 8) {
-  return Array.from({ length: count }, () => crypto.randomBytes(12).toString("base64url").toUpperCase());
+  return Array.from({ length: count }, () => crypto.randomBytes(18).toString("base64url").toUpperCase());
 }
 function readCookie(req) {
   const raw = req.headers.cookie || "";
