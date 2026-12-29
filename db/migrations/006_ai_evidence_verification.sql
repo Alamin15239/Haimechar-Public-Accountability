@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS public.report_verification_findings (
   finding_type text NOT NULL CHECK (finding_type IN (
     'text_inconsistency','date_mismatch','location_unverified','exact_duplicate',
     'near_duplicate','ocr_observation','face_presence','image_integrity_signal',
-    'video_frame_similarity','source_match','source_conflict','metadata_missing',
+    'image_similarity_observation','video_frame_similarity','video_repeated_keyframe_observation',
+    'source_match','source_conflict','metadata_missing','metadata_mime_mismatch',
+    'metadata_timestamp_order','metadata_dimensions','metadata_location_privacy',
     'manual_review'
   )),
   severity text NOT NULL DEFAULT 'info' CHECK (severity IN ('info','low','medium','high')),
