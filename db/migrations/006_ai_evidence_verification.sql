@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS public.report_verification_runs (
 );
 CREATE INDEX IF NOT EXISTS verification_runs_report_idx
   ON public.report_verification_runs(report_id, created_at DESC);
+-- Prevent concurrent administrators/tabs from creating overlapping active runs.
+CREATE UNIQUE INDEX IF NOT EXISTS verification_runs_one_running_per_report_idx
+  ON public.report_verification_runs(report_id) WHERE status = 'running';
 
 CREATE TABLE IF NOT EXISTS public.report_verification_findings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
