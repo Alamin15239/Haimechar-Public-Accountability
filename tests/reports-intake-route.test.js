@@ -232,8 +232,9 @@ test("a successful anonymous submission writes report, audit event and capabilit
   const values = insert.values;
   assert.match(values[0], /^HCP-[A-Z0-9]{10}$/);
   assert.equal(values[12], KEY, "the normalized submission key is persisted");
-  assert.equal(values[13], null, "no capability hash is written when the upload gate is off");
-  assert.equal(values[14], false, "the upload session insert is filtered out");
+  assert.equal(values[13], null, "anonymous guest submissions are not linked to a citizen account");
+  assert.equal(values[14], null, "no capability hash is written when the upload gate is off");
+  assert.equal(values[15], false, "the upload session insert is filtered out");
   assert.equal(values[6], null, "no name is stored for an anonymous report");
 });
 
