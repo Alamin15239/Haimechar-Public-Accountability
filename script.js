@@ -68,28 +68,43 @@
 
   const list = document.getElementById("public-report-list");
   if (list) {
+    let reports = [];
+    function renderReports() {
+      if (!reports.length) return;
+      const container = document.createElement("div");
+      container.className = "published-report-cards";
+      const categoryOptions = document.getElementById("f-category")?.options || [];
+      reports.forEach((report) => {
+        const card = document.createElement("article");
+        card.className = "published-report-card";
+        const category = document.createElement("span");
+        category.className = "published-report-category";
+        const option = Array.from(categoryOptions).find((item) => item.value === report.category);
+        category.textContent = option?.dataset[language] || String(report.category || (language === "bn" ? "জনস্বার্থ" : "Public interest")).replaceAll("_", " ");
+        const heading = document.createElement("h3");
+        heading.textContent = report.title || (language === "bn" ? "জনসমক্ষে প্রতিবেদন" : "Public report");
+        const summary = document.createElement("p");
+        summary.textContent = report.public_summary || "";
+        const reference = document.createElement("small");
+        reference.textContent = (language === "bn" ? "রেফারেন্স: " : "Reference: ") + String(report.reference_code || "");
+        card.append(category, heading, summary, reference);
+        container.append(card);
+      });
+      list.replaceChildren(container);
+    }
+    languageListeners.add(renderReports);
     fetch("/api/public-reports", { headers: { Accept: "application/json" } })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unavailable")))
       .then((payload) => {
         if (!Array.isArray(payload.reports) || payload.reports.length === 0) return;
-        const container = document.createElement("div");
-        container.className = "published-report-cards";
-        payload.reports.forEach((report) => {
-          const card = document.createElement("article");
-          card.className = "published-report-card";
-          const category = document.createElement("span");
-          category.className = "published-report-category";
-          category.textContent = String(report.category || "Public interest").replaceAll("_", " ");
-          const heading = document.createElement("h3");
-          heading.textContent = report.title || "Public report";
-          const summary = document.createElement("p");
-          summary.textContent = report.public_summary || "";
-          const reference = document.createElement("small");
-          reference.textContent = "Reference: " + String(report.reference_code || "");
-          card.append(category, heading, summary, reference);
-          container.append(card);
-        });
-        list.replaceChildren(container);
+        reports = payload.reports;
+        const intro = document.getElementById("public-reports-intro");
+        if (intro) {
+          intro.dataset.bn = "প্রকাশিত প্রতিবেদনগুলো যাচাই, ঝুঁকি ও গোপনীয়তা পর্যালোচনার পর এখানে দেওয়া হয়েছে।";
+          intro.dataset.en = "Published reports appear here after verification, risk and privacy review.";
+          intro.textContent = intro.dataset[language];
+        }
+        renderReports();
       })
       .catch(() => {});
   }
