@@ -57,7 +57,6 @@ function createReportUpdateHandler(dependencies = {}) {
          updated_at=now()
         FROM previous WHERE r.id=previous.id
         RETURNING r.id,r.status,r.public_approved_at,r.citizen_id,r.reference_code
-       )
        ), event_inserted AS (
        INSERT INTO public.report_events(report_id,actor_id,event_type,from_status,to_status,note)
        SELECT changed.id,${actor.email},'admin_review',previous.status,changed.status,
