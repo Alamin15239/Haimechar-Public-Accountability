@@ -17,10 +17,11 @@ const prose = migration.replace(/^--\s?/gm, "");
 
 test("migrations remain ordered and the replay-protection migration follows 006", () => {
   const files = fs.readdirSync(path.join(root, "db/migrations")).filter((f) => f.endsWith(".sql")).sort();
-  const index = files.indexOf("008_admin_session_revocation.sql");
-  assert.ok(index === files.length - 1, "008 is the newest migration");
-  assert.equal(files[index - 2], "006_ai_evidence_verification.sql");
-  assert.equal(files[index - 1], "007_report_submission_key.sql");
+  const index = files.indexOf("009_citizen_accounts.sql");
+  assert.ok(index === files.length - 1, "009 is the newest migration");
+  assert.equal(files[index - 3], "006_ai_evidence_verification.sql");
+  assert.equal(files[index - 2], "007_report_submission_key.sql");
+  assert.equal(files[index - 1], "008_admin_session_revocation.sql");
 });
 
 test("the submission key column and its unique index are idempotent and nullable", () => {
@@ -54,4 +55,16 @@ test("administrator session migration restricts session registry access to the a
   assert.match(migration, /REVOKE ALL PRIVILEGES ON TABLE public\.admin_sessions FROM haimechar_runtime/);
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.admin_sessions TO haimechar_admin/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+});
+
+test("citizen migration adds private ownership, sessions, recovery and deletion controls", () => {
+  const citizen = read("db/migrations/009_citizen_accounts.sql");
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_accounts/);
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_sessions/);
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_recovery_codes/);
+  assert.match(citizen, /ADD COLUMN IF NOT EXISTS citizen_id uuid/);
+  assert.match(citizen, /CREATE TABLE IF NOT EXISTS public\.citizen_notifications/);
+  assert.match(citizen, /CREATE OR REPLACE FUNCTION public\.delete_citizen_report/);
+  assert.match(citizen, /SECURITY DEFINER/);
+  assert.match(citizen, /GRANT EXECUTE ON FUNCTION public\.delete_citizen_report/);
 });
