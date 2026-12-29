@@ -54,7 +54,7 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
   if (!config()) return res.status(503).json({ error: "Administrator access is not configured" });
-  const actor = requireAdmin(req, res);
+  const actor = await requireAdmin(req, res);
   if (!actor) return;
   if (req.headers.origin && !originAllowed(req)) {
     return res.status(403).json({ error: "Origin not allowed" });
