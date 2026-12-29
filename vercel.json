@@ -34,6 +34,10 @@
     {
       "path": "/api/evidence-retention",
       "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/email-dispatch",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
