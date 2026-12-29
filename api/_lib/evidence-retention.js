@@ -1,3 +1,5 @@
+const { isHttpsUrl } = require("./evidence-upload-config");
+
 const RETENTION_DAYS = 90;
 const BATCH_SIZE = 25;
 
@@ -45,7 +47,7 @@ async function deleteStorageObject(base, objectKey, gatewaySecret, fetchImpl) {
 
 async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, fetchImpl = fetch }) {
   if (typeof sql !== "function") throw new TypeError("Database client is required");
-  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
+  if (!isHttpsUrl(gatewayUrl)
       || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
     throw new Error("Private evidence gateway is not configured");
   }
