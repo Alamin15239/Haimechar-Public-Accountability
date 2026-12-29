@@ -185,3 +185,26 @@ test("rescan can recover a clean object after promotion succeeded but DB reconci
   assert.equal(response.status, 200);
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
 });
+
+
+test("promotion retry confirms an already-promoted clean object when quarantine is absent", async () => {
+  const bucket = new MemoryBucket();
+  const cleanKey = "evidence/" + ID;
+  const bytes = encoder.encode("%PDF-recovered-clean");
+  await bucket.put(cleanKey, bytes, {
+    httpMetadata: { contentType: "application/pdf" },
+    customMetadata: { scanStatus: "clean" }
+  });
+
+  const response = await worker.fetch(request("/promote", "POST", {
+    objectKey: "quarantine/" + ID
+  }), env(bucket));
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true);
+  assert.equal(result.objectKey, cleanKey);
+  assert.equal(result.sizeBytes, bytes.length);
+  assert.equal(result.contentType, "application/pdf");
+  assert.equal(result.alreadyPromoted, true);
+  assert.equal(bucket.items.has("quarantine/" + ID), false);
+});
