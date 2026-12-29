@@ -4,7 +4,7 @@ function config(){return Boolean(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASS
 function sign(value){return crypto.createHmac("sha256",process.env.ADMIN_SESSION_SECRET).update(value).digest("base64url")}
 function issue(email){const payload=Buffer.from(JSON.stringify({email,exp:Date.now()+2*60*60*1000,nonce:crypto.randomBytes(16).toString("hex")})).toString("base64url");return payload+"."+sign(payload)}
 function verify(token){if(!token||!config())return null;const [payload,signature]=token.split(".");if(!payload||!signature)return null;const expected=Buffer.from(sign(payload));const actual=Buffer.from(signature);if(expected.length!==actual.length||!crypto.timingSafeEqual(expected,actual))return null;try{const data=JSON.parse(Buffer.from(payload,"base64url").toString());if(data.exp<Date.now()||data.email!==process.env.ADMIN_EMAIL)return null;return data}catch{return null}}
-function cookie(req){const raw=req.headers.cookie||"";const pair=raw.split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));return pair?decodeURIComponent(pair.slice(COOKIE.length+1)):null}
+function cookie(req){const raw=req.headers.cookie||"";const pair=raw.split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));if(!pair)return null;try{return decodeURIComponent(pair.slice(COOKIE.length+1))}catch{return null}}
 function setCookie(res,value,maxAge=7200){res.setHeader("Set-Cookie",COOKIE+"="+encodeURIComponent(value)+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+maxAge)}
 function clearCookie(res){setCookie(res,"",0)}
 function requireAdmin(req,res){const user=verify(cookie(req));if(!user){res.status(401).json({error:"Administrator authentication required"});return null}return user}
