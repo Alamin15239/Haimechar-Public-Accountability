@@ -179,7 +179,7 @@ test("authenticated clean evidence downloads through the private gateway and rec
   assert.equal(res.text(), FILE_BYTES.toString("utf8"));
   assert.equal(res.headers["Content-Type"], "application/pdf");
   assert.equal(res.headers["Content-Length"], String(FILE_BYTES.length));
-  assert.match(res.headers["Content-Disposition"], /^attachment; filename="my_report_\.pdf"$/);
+  assert.match(res.headers["Content-Disposition"], /^attachment; filename="synthetic_report_\.pdf"$/);
   assert.equal(res.headers["Cache-Control"], "private, no-store, max-age=0");
   assert.equal(res.headers["X-Content-Type-Options"], "nosniff");
   assert.equal(h.gatewayCalls.length, 1);
