@@ -38,13 +38,14 @@ async function runVerification(req, res, actor) {
       WITH current_evidence AS (
         SELECT id, sha256_hex, uploaded_at
         FROM public.evidence_files
-        WHERE report_id=${reportId} AND sha256_hex IS NOT NULL
+        WHERE report_id=${reportId}
         ORDER BY uploaded_at DESC, id DESC LIMIT 50
       )
       SELECT current.id AS evidence_id, other.report_id AS related_report_id
       FROM current_evidence current
       JOIN public.evidence_files other
-        ON other.sha256_hex=current.sha256_hex
+        ON current.sha256_hex IS NOT NULL
+       AND other.sha256_hex=current.sha256_hex
        AND other.id<>current.id
        AND other.report_id<>${reportId}
       ORDER BY current.uploaded_at DESC, current.id DESC, other.id DESC
