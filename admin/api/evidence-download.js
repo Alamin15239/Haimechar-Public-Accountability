@@ -1,8 +1,10 @@
 const { neon } = require("@neondatabase/serverless");
 const { Readable } = require("stream");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
+const { validateGatewayUrl } = require("./_lib/evidence-object-deletion");
 
 const MAX_BYTES = 10 * 1024 * 1024;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_TYPES = new Set([
   "application/pdf",
   "image/jpeg",
@@ -30,14 +32,13 @@ module.exports = async function handler(req, res) {
   }
 
   const id = String(req.query?.id || "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+  if (!UUID.test(id)) {
     return res.status(400).json({ error: "Invalid evidence reference" });
   }
 
-  const gatewayUrl = process.env.R2_UPLOAD_GATEWAY_URL;
+  const gatewayUrl = validateGatewayUrl(process.env.R2_UPLOAD_GATEWAY_URL);
   const gatewaySecret = process.env.R2_UPLOAD_GATEWAY_SECRET;
-  if (typeof gatewayUrl !== "string" || !gatewayUrl.startsWith("https://")
-      || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
+  if (!gatewayUrl || typeof gatewaySecret !== "string" || gatewaySecret.length < 32) {
     return res.status(503).json({ error: "Private evidence access is not configured" });
   }
 
@@ -53,8 +54,7 @@ module.exports = async function handler(req, res) {
     if (!rows || rows.length !== 1) return res.status(404).json({ error: "Clean evidence was not found" });
 
     const evidence = rows[0];
-    if (typeof evidence.storage_key !== "string"
-        || !/^evidence\/[0-9a-f-]{36}$/i.test(evidence.storage_key)) {
+    if (evidence.storage_key !== "evidence/" + id) {
       return res.status(404).json({ error: "Evidence is not available for download" });
     }
 
@@ -65,8 +65,7 @@ module.exports = async function handler(req, res) {
       return res.status(415).json({ error: "Evidence metadata is invalid" });
     }
 
-    const base = gatewayUrl.replace(/\/+$/, "");
-    upstream = await fetch(base + "/download", {
+    upstream = await fetch(gatewayUrl + "/download", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + gatewaySecret,
@@ -108,7 +107,7 @@ module.exports = async function handler(req, res) {
 
     const rawName = String(evidence.original_filename || "evidence-" + id);
     const filename = rawName
-      .replace(/[\r\n"]/g, "_")
+      .replace(/[\\r\\n"]/g, "_")
       .replace(/[^A-Za-z0-9._-]/g, "_")
       .slice(0, 120) || "evidence-" + id;
 
