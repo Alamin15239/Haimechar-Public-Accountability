@@ -115,8 +115,10 @@ Read-only infrastructure inspection found that the isolated acceptance environme
 
 ### Vercel and scanner credentials
 
-- The public project's inspected environment-variable metadata shows `BOUNCER_API_KEY` configured for production only; no preview/development Bouncer test key was present.
-- The private-admin project also has `BOUNCER_API_KEY` configured for production only. Its R2 account, bucket name, and endpoint identifiers are present in production, preview, and development targets, while its gateway URL and shared secret are production-only. These are not a valid isolated test configuration; do not run acceptance from a preview or development deployment.
+- The public project's inspected environment-variable metadata shows `BOUNCER_API_KEY`, `R2_UPLOAD_GATEWAY_SECRET`, `DATABASE_URL`, and `EVIDENCE_UPLOAD_ENABLED=true` configured for production only. `REPORT_INTAKE_ENABLED=false` is set in production and preview/development. No preview/development Bouncer key, gateway secret, or database URL was present.
+- The public project has a different gateway URL configured for preview/development (`haimechar-evidence-gateway.alamin-kha-saadfreeh.workers.dev`), while the production gateway URL is `haimechar-evidence-gateway.haimechar.workers.dev`. Its deployed binding was not verified as isolated; do not treat that hostname as a test gateway.
+- Public project `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, and `R2_ENDPOINT` identifiers are configured for production, preview, and development. This is unnecessary production-resource exposure in nonproduction configuration and must be replaced with test-only identifiers or removed before any preview acceptance.
+- The private-admin project also has `BOUNCER_API_KEY`, gateway URL, and gateway secret configured for production only. Its R2 account, bucket name, and endpoint identifiers are present in production, preview, and development targets. These are not a valid isolated test configuration; do not run acceptance from a preview or development deployment.
 - A dedicated provider-issued test credential and quota are still required. Do not copy, reveal, or reuse the production scanner key.
 - No test deployment was created. The existing deployment quota restriction remains in force; use an approved local/private execution target or separately authorize a protected test deployment only after the isolated resources exist.
 
@@ -131,3 +133,8 @@ Before any live synthetic transaction, provision and independently verify all of
 5. A written cleanup plan and test IDs; verify the test gateway cannot address the production bucket.
 
 This audit performed reads only. It created no branches, buckets, workers, credentials, deployments, or database records, and made no production configuration changes.
+
+
+### Nonproduction environment containment follow-up
+
+The preview/development R2 identifiers in both projects should be removed or replaced with dedicated test-resource identifiers before any nonproduction evidence workflow is enabled. The public preview gateway hostname is not accepted as isolated merely because its hostname differs from production: its deployed R2 binding has not been independently verified. Production upload enablement, Bouncer credentials, database URL, and gateway secret are production-only; the upload handler's configuration gate therefore fails closed in preview/development today. Preserve that state until the isolated resources and credentials are ready.
