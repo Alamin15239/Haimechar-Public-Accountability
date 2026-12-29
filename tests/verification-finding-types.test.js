@@ -35,3 +35,10 @@ test("verification finding types remain review observations, not verdict labels"
   assert.doesNotMatch(migration, /'true'|'false'|'fraud'|'fake'/i);
   assert.match(migration, /reviewer_outcome[\s\S]*'confirmed'[\s\S]*'dismissed'[\s\S]*'needs_more_evidence'/);
 });
+
+test("evidence analysis schema avoids storing raw OCR text", () => {
+  assert.match(migration, /ocr_text_sha256 text/);
+  assert.match(migration, /ocr_character_count integer/);
+  assert.doesNotMatch(migration, /\\bocr_text\\s+text\\b/i);
+  assert.match(migration, /Raw OCR text is intentionally not persisted/);
+});
