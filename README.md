@@ -113,7 +113,7 @@ No real cases, statistics, officials, partners or endorsements are included. Pub
 
 Haimchar queues report-status notification email for citizen accounts whose email address has been verified. The public application can enqueue through the admin review workflow, but it has no email-dispatch endpoint and no Resend credential. The private admin Vercel project runs the authenticated `/api/email-dispatch` cron using its private `ADMIN_DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
 
-Email verification and email-based password reset are not implemented yet. Account recovery currently uses one-time recovery codes shown at registration; users must save them securely.
+Citizen email verification and email-based password reset are implemented on this feature branch. Tokens are hashed, expiring and single-use; recovery codes remain as a backup. Migration 011 and isolated Resend acceptance are required before release.
 
 Migration `010_resend_email_outbox.sql` creates the outbox. It is included in the citizen-account feature branch and must be rehearsed on an isolated Neon branch before production application.
 
