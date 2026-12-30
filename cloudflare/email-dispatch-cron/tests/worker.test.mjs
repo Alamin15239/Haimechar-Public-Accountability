@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dispatcherUrl, invokeEmailDispatcher } from "../src/index.mjs";
+import { dispatcherUrl, invokeEmailDispatcher, WORKER_REQUEST_TIMEOUT_MS } from "../src/index.mjs";
 
 const secret = "test-cron-secret-".padEnd(48, "x");
 const bypass = "test-vercel-bypass-secret";
+
+test("uses a bounded Worker request deadline after the admin function budget", () => {
+  assert.equal(WORKER_REQUEST_TIMEOUT_MS, 12000);
+});
 
 test("builds the private dispatcher URL from an exact HTTPS origin", () => {
   assert.equal(dispatcherUrl("https://admin.example.test").toString(),
