@@ -1,7 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { configured, validMessage, createResendSender, RESEND_ENDPOINT } = require("./email-outbox");
+const { configured, validMessage, createResendSender, RESEND_ENDPOINT,
+  DISPATCH_DB_TIMEOUT_MS, RESEND_TIMEOUT_MS, DISPATCH_BATCH_SIZE } = require("./email-outbox");
 
 const env = { RESEND_API_KEY: "re_test_key", EMAIL_FROM: "Haimchar <noreply@example.org>" };
 
@@ -88,6 +89,32 @@ test("dispatcher claims queued messages and records successful provider delivery
   assert.match(delivered.query, /citizen-report-status:%/);
 });
 
+
+test("successful verification and reset delivery redact plaintext links from the outbox", async () => {
+  const { createResendDispatcher } = require("./email-outbox");
+  for (const type of ["citizen_verification", "citizen_password_reset"]) {
+    const statements = [];
+    const message = { id: "123e4567-e89b-12d3-a456-426614174009",
+      recipient: "citizen@example.com", message_type: type, subject: "Auth link",
+      text_body: "https://example.invalid/account.html#reset=synthetic-secret",
+      html_body: "<a href='https://example.invalid/?token=synthetic-secret'>Continue</a>",
+      attempt_count: 1 };
+    const dispatch = createResendDispatcher({
+      env: { ...env, ADMIN_DATABASE_URL: "postgres://test" },
+      neonImpl: dispatcherSql([message], statements),
+      sendEmail: async () => ({ providerMessageId: "re_auth_message" })
+    });
+    const result = await dispatch();
+    assert.equal(result.results[0].status, "sent");
+    const delivered = statements.find(x => x.query.includes("WITH delivered AS"));
+    assert.ok(delivered);
+    assert.match(delivered.query, /text_body=CASE WHEN message_type IN/);
+    assert.match(delivered.query, /THEN '\[redacted\]' ELSE text_body END/);
+    assert.match(delivered.query, /html_body=CASE WHEN message_type IN/);
+    assert.match(delivered.query, /THEN NULL ELSE html_body END/);
+  }
+});
+
 test("dispatcher retries transient failures and dead-letters terminal failures", async () => {
   const { createResendDispatcher } = require("./email-outbox");
   const message = { id: "123e4567-e89b-12d3-a456-426614174001", recipient: "citizen@example.com",
@@ -115,7 +142,10 @@ test("dispatcher retries transient failures and dead-letters terminal failures",
   });
   const deadResult = await dead();
   assert.equal(deadResult.results[0].status, "dead");
-  assert.ok(terminalStatements.some(x => x.query.includes("SET status=?") && x.values.includes("dead")));
+  const terminalUpdate = terminalStatements.find(x => x.query.includes("WITH failed AS"));
+  assert.ok(terminalUpdate && terminalUpdate.values.includes("dead"));
+  assert.match(terminalUpdate.query, /text_body=CASE WHEN \? AND message_type IN/);
+  assert.match(terminalUpdate.query, /html_body=CASE WHEN \? AND message_type IN/);
 });
 
 
@@ -178,7 +208,13 @@ test("dispatcher clamps oversized batches and recovers stale sending rows", asyn
   assert.ok(recovery.query.includes("interval '10 minutes'"));
   const claim = statements.find(x => x.query.includes("RETURNING e.id,e.recipient"));
   assert.ok(claim);
-  assert.equal(claim.values.at(-1), 25);
+  assert.equal(claim.values.at(-1), DISPATCH_BATCH_SIZE);
+  assert.equal(DISPATCH_BATCH_SIZE, 1);
+  assert.equal(DISPATCH_DB_TIMEOUT_MS, 1500);
+  assert.equal(RESEND_TIMEOUT_MS, 4500);
+  assert.match(recovery.query, /citizen_password_reset/);
+  assert.match(recovery.query, /email_link_expired/);
+  assert.match(recovery.query, /\[redacted\]/);
 });
 
 test("dispatcher dead-letters a message after its eighth failed attempt", async () => {
