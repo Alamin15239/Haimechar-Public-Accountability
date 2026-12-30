@@ -79,17 +79,35 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
     for (const message of claimed) {
       try {
         const sent = await sender(message);
-        await sql`UPDATE public.email_outbox SET status='sent', provider_message_id=${sent.providerMessageId},
-          sent_at=now(), updated_at=now(), last_error_code=NULL WHERE id=${message.id} AND status='sending'`;
+        await sql`WITH delivered AS (
+          UPDATE public.email_outbox SET status='sent', provider_message_id=${sent.providerMessageId},
+            sent_at=now(), updated_at=now(), last_error_code=NULL
+          WHERE id=${message.id} AND status='sending'
+          RETURNING id,idempotency_key,attempt_count
+        )
+        UPDATE public.citizen_notifications n SET email_status='sent',
+          email_attempts=LEAST(20,delivered.attempt_count), emailed_at=now(),
+          last_error_code=NULL
+        FROM delivered
+        WHERE n.id::text=split_part(delivered.idempotency_key,':',2)
+          AND delivered.idempotency_key LIKE 'citizen-report-status:%'`;
         results.push({ id: message.id, status: "sent" });
       } catch (error) {
         const terminal = error?.retryable === false || message.attempt_count >= MAX_ATTEMPTS;
         const delaySeconds = Math.min(21600, 60 * (2 ** Math.min(message.attempt_count - 1, 8)));
         const retryAt = new Date(Date.now() + delaySeconds * 1000).toISOString();
         const code = /^[a-z0-9_]{1,64}$/i.test(error?.code || "") ? error.code : "delivery_failed";
-        await sql`UPDATE public.email_outbox SET status=${terminal ? "dead" : "failed"},
-          next_attempt_at=${retryAt}, last_error_code=${code}, updated_at=now()
-          WHERE id=${message.id} AND status='sending'`;
+        await sql`WITH failed AS (
+          UPDATE public.email_outbox SET status=${terminal ? "dead" : "failed"},
+            next_attempt_at=${retryAt}, last_error_code=${code}, updated_at=now()
+          WHERE id=${message.id} AND status='sending'
+          RETURNING idempotency_key,attempt_count
+        )
+        UPDATE public.citizen_notifications n SET email_status='failed',
+          email_attempts=LEAST(20,failed.attempt_count), last_error_code=${code}
+        FROM failed
+        WHERE n.id::text=split_part(failed.idempotency_key,':',2)
+          AND failed.idempotency_key LIKE 'citizen-report-status:%'`;
         results.push({ id: message.id, status: terminal ? "dead" : "retry" });
       }
     }
