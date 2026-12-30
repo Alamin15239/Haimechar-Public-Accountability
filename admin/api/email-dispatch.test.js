@@ -52,6 +52,11 @@ test("dispatcher rejects missing, short, and incorrect cron credentials", async 
       assert.deepEqual(res.body, { error: "Unauthorized" });
       assert.equal(res.headers["X-Content-Type-Options"], "nosniff");
     }
+    process.env.CRON_SECRET = "short";
+    const shortSecretResponse = response();
+    await emailDispatch({ method: "GET", headers: { authorization: "Bearer short" } }, shortSecretResponse);
+    assert.equal(shortSecretResponse.statusCode, 401);
+    assert.deepEqual(shortSecretResponse.body, { error: "Unauthorized" });
   });
 });
 
