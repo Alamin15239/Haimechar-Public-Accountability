@@ -12,7 +12,7 @@ module.exports = async function emailDispatch(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.EMAIL_CRON_SECRET;
   if (typeof secret !== "string" || secret.length < 32
       || req.headers.authorization !== "Bearer " + secret) {
     return res.status(401).json({ error: "Unauthorized" });

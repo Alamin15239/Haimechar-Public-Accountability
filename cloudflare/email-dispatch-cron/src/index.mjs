@@ -1,3 +1,5 @@
+export const WORKER_REQUEST_TIMEOUT_MS = 12000;
+
 export function dispatcherUrl(adminOrigin) {
   if (typeof adminOrigin !== "string" || !adminOrigin.trim()) {
     throw new Error("ADMIN_ORIGIN is not configured");
@@ -13,8 +15,8 @@ export function dispatcherUrl(adminOrigin) {
 }
 
 export async function invokeEmailDispatcher(env, fetchImpl = globalThis.fetch) {
-  if (typeof env?.CRON_SECRET !== "string" || env.CRON_SECRET.length < 32) {
-    throw new Error("CRON_SECRET is not configured");
+  if (typeof env?.EMAIL_CRON_SECRET !== "string" || env.EMAIL_CRON_SECRET.length < 32) {
+    throw new Error("EMAIL_CRON_SECRET is not configured");
   }
   if (typeof env?.VERCEL_PROTECTION_BYPASS !== "string" || env.VERCEL_PROTECTION_BYPASS.length < 16) {
     throw new Error("VERCEL_PROTECTION_BYPASS is not configured");
@@ -24,13 +26,13 @@ export async function invokeEmailDispatcher(env, fetchImpl = globalThis.fetch) {
   const response = await fetchImpl(url.toString(), {
     method: "GET",
     headers: {
-      Authorization: "Bearer " + env.CRON_SECRET,
+      Authorization: "Bearer " + env.EMAIL_CRON_SECRET,
       "x-vercel-protection-bypass": env.VERCEL_PROTECTION_BYPASS,
       Accept: "application/json"
     },
     cache: "no-store",
     redirect: "manual",
-    signal: AbortSignal.timeout(20000)
+    signal: AbortSignal.timeout(WORKER_REQUEST_TIMEOUT_MS)
   });
   if (!response || response.status !== 200) {
     const status = Number.isInteger(response?.status) ? response.status : 0;
