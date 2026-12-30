@@ -34,7 +34,7 @@ test("fails closed when EMAIL_CRON_SECRET or Vercel protection credentials are m
   }, async () => { throw new Error("network must not be called"); }), /VERCEL_PROTECTION_BYPASS/);
 });
 
-test("legacy CRON_SECRET is not accepted for email dispatch", async () => {
+test("legacy CRON_SECRET is not accepted for the private email dispatch route", async () => {
   const base = {
     ADMIN_ORIGIN: "https://admin.example.test",
     CRON_SECRET: secret,
