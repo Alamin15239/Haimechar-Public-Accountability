@@ -4,14 +4,14 @@ This standalone Cloudflare Worker replaces the unsupported five-minute Vercel Ho
 
 ## Runtime contract
 
-- Runs every five minutes using a Cloudflare Cron Trigger.
+- Runs every minute using a Cloudflare Cron Trigger; each invocation claims at most one message so the private function stays within its execution budget.
 - Sends one GET request to /api/email-dispatch on the exact HTTPS ADMIN_ORIGIN.
 - Sends the private admin project's EMAIL_CRON_SECRET as a bearer token. This is distinct from CRON_SECRET, which remains reserved for the public evidence-retention endpoint.
 - Sends the Vercel Protection Bypass for Automation token in x-vercel-protection-bypass so the request can pass the private project's SSO deployment-protection gate without disabling that gate.
 - Refuses origins with non-HTTPS schemes, credentials, paths, query strings, or fragments.
 - Does not follow redirects, cache responses, read response bodies, or log secrets or response content.
 - Treats any response other than HTTP 200 as a failed scheduled invocation.
-- The private admin function remains responsible for database access, outbox claiming, Resend delivery, retries, and idempotency.
+- The private admin function remains responsible for database access, outbox claiming, Resend delivery, retries, and idempotency. Each run is bounded to one message, a 4.5-second Resend request timeout, 1.5-second database request timeouts, and a 10-second Vercel function budget.
 
 ## Configure and deploy
 
