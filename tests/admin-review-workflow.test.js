@@ -236,3 +236,17 @@ test("admin UI offers queue search and filters without adding server functions",
     .filter((f) => typeof f === "string" && f.endsWith(".js") && !f.endsWith(".test.js") && !f.includes("_lib"));
   assert.equal(functions.length, 12, "Vercel Hobby allows at most 12 functions per deployment");
 });
+
+test("citizen status notifications are emitted only for real transitions and email only for verified accounts", async () => {
+  const h = updateHarness();
+  const res = await h.handler({ method: "POST", body: reviewBody() }, context());
+  assert.equal(res.statusCode, 200);
+  const { query } = h.calls[0];
+  assert.match(query, /previous\.status IS DISTINCT FROM changed\.status/,
+    "unchanged status must not create another citizen notification");
+  assert.match(query, /CASE WHEN account\.email_verified_at IS NOT NULL THEN 'queued' ELSE 'skipped' END/,
+    "unverified citizens still receive the in-app notification but no email queue entry");
+  assert.match(query, /WHERE account\.email_verified_at IS NOT NULL/);
+  assert.match(query, /ON CONFLICT \(idempotency_key\) DO NOTHING/);
+  assert.match(query, /'citizen-report-status:' \|\| notification_inserted\.id::text/);
+});
