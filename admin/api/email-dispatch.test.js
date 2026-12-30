@@ -2,6 +2,9 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+// Unit-test boundary: stub the outbox dispatcher so these tests exercise only
+// the HTTP handler's authentication, configuration gates, and response mapping.
+// This is not a database, queue, or Resend integration test.
 const Module = require("node:module");
 const originalLoad = Module._load;
 Module._load = function (request, parent, isMain) {
@@ -14,7 +17,7 @@ Module._load = function (request, parent, isMain) {
           error.code = "email_not_configured";
           throw error;
         }
-        return { sent: 0, failed: 0 };
+        return { processed: 0, results: [] };
       }
     };
   }
@@ -100,7 +103,7 @@ test("dispatcher requires a configured private database after valid cron authent
 });
 
 
-test("dispatcher accepts isolated provider configuration without sending a real email", async () => {
+test("handler passes through the stubbed dispatcher result (unit test; no DB or Resend)", async () => {
   const secret = "isolated-email-cron-secret-".padEnd(48, "x");
   await withEnv({
     EMAIL_CRON_SECRET: secret,
@@ -111,7 +114,7 @@ test("dispatcher accepts isolated provider configuration without sending a real 
     const res = response();
     await emailDispatch({ method: "GET", headers: { authorization: "Bearer " + secret } }, res);
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.body, { sent: 0, failed: 0 });
+    assert.deepEqual(res.body, { processed: 0, results: [] });
   });
 });
 
