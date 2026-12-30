@@ -22,23 +22,34 @@ test("fails closed when cron or Vercel protection credentials are missing or too
   const base = { ADMIN_ORIGIN: "https://admin.example.test" };
   await assert.rejects(invokeEmailDispatcher(base, async () => {
     throw new Error("network must not be called");
-  }), /CRON_SECRET/);
+  }), /EMAIL_CRON_SECRET/);
   await assert.rejects(invokeEmailDispatcher({
-    ...base, CRON_SECRET: secret
+    ...base, EMAIL_CRON_SECRET: secret
   }, async () => { throw new Error("network must not be called"); }), /VERCEL_PROTECTION_BYPASS/);
   await assert.rejects(invokeEmailDispatcher({
-    ...base, CRON_SECRET: "short", VERCEL_PROTECTION_BYPASS: bypass
-  }, async () => { throw new Error("network must not be called"); }), /CRON_SECRET/);
+    ...base, EMAIL_CRON_SECRET: "short", VERCEL_PROTECTION_BYPASS: bypass
+  }, async () => { throw new Error("network must not be called"); }), /EMAIL_CRON_SECRET/);
   await assert.rejects(invokeEmailDispatcher({
-    ...base, CRON_SECRET: secret, VERCEL_PROTECTION_BYPASS: "short"
+    ...base, EMAIL_CRON_SECRET: secret, VERCEL_PROTECTION_BYPASS: "short"
   }, async () => { throw new Error("network must not be called"); }), /VERCEL_PROTECTION_BYPASS/);
+});
+
+test("legacy CRON_SECRET is not accepted for email dispatch", async () => {
+  const base = {
+    ADMIN_ORIGIN: "https://admin.example.test",
+    CRON_SECRET: secret,
+    VERCEL_PROTECTION_BYPASS: bypass
+  };
+  await assert.rejects(invokeEmailDispatcher(base, async () => {
+    throw new Error("network must not be called");
+  }), /EMAIL_CRON_SECRET/);
 });
 
 test("calls only the private GET endpoint with both credentials and redirect protection", async () => {
   let captured;
   const result = await invokeEmailDispatcher({
     ADMIN_ORIGIN: "https://admin.example.test",
-    CRON_SECRET: secret,
+    EMAIL_CRON_SECRET: secret,
     VERCEL_PROTECTION_BYPASS: bypass
   }, async (url, options) => { captured = { url, options }; return { status: 200 }; });
   assert.deepEqual(result, { status: 200 });
@@ -57,7 +68,7 @@ test("treats redirects and non-200 responses as failures without reading their b
   for (const status of [301, 302, 401, 403, 500]) {
     await assert.rejects(invokeEmailDispatcher({
       ADMIN_ORIGIN: "https://admin.example.test",
-      CRON_SECRET: secret,
+      EMAIL_CRON_SECRET: secret,
       VERCEL_PROTECTION_BYPASS: bypass
     }, async () => ({
       status, async text() { bodyRead = true; return "sensitive response"; }
@@ -69,7 +80,7 @@ test("treats redirects and non-200 responses as failures without reading their b
 test("rejects when the fetch implementation is unavailable", async () => {
   await assert.rejects(invokeEmailDispatcher({
     ADMIN_ORIGIN: "https://admin.example.test",
-    CRON_SECRET: secret,
+    EMAIL_CRON_SECRET: secret,
     VERCEL_PROTECTION_BYPASS: bypass
   }, null), /Fetch is unavailable/);
 });
