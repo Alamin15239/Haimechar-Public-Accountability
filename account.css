@@ -44,3 +44,10 @@ a{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:380px){.wrap{padding:0 12px}.panel{padding:18px 16px}.bar{height:auto;min-height:68px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
 @media(forced-colors:active){:focus-visible{outline:3px solid Highlight}.primary,.secondary,.danger,.tabs button,input{border:2px solid ButtonText}.tabs button.active{border-bottom:4px solid Highlight}}
+
+/* Language switch, matching the homepage বাংলা/English buttons */
+.bar-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lang-switch{display:flex;gap:6px}
+.lang{min-width:52px;min-height:48px;padding:10px 14px;border:1px solid var(--line);background:#fff;border-radius:30px;font-weight:700;font-size:14px;color:var(--ink)}
+.lang[aria-pressed="true"]{background:#14532d;color:#fff;border-color:#14532d}
+@media(forced-colors:active){.lang{border:2px solid ButtonText}.lang[aria-pressed="true"]{background:Highlight;color:HighlightText}}
