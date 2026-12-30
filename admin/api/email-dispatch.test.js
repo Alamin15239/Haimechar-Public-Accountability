@@ -6,7 +6,7 @@ const Module = require("node:module");
 const originalLoad = Module._load;
 Module._load = function (request, parent, isMain) {
   if (request === "./_lib/email-outbox"
-      && /[\\/]admin[\\/]api[\\/]email-dispatch\\.js$/.test(parent?.filename || "")) {
+      && (parent?.filename || "").endsWith("/admin/api/email-dispatch.js")) {
     return {
       createResendDispatcher: () => async () => {
         if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
