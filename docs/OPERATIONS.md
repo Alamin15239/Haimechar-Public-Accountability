@@ -48,6 +48,10 @@ Migration 012 is a corrective schema change, not yet accepted for production. Fi
 
 Do not run migrations 008–012 again just because their files are present. Production table presence is not proof that a migration can be safely replayed, and this runbook does not authorize a production schema change.
 
+### Rollback and recovery
+
+If migration 012 fails inside its transaction, PostgreSQL rolls the entire change back. Do not restore the old broad default grants as a rollback. If the application reports a privilege error after a successful rehearsal, stop the affected feature, inspect the exact role/table privilege matrix, and obtain owner approval before any corrective production SQL. Preserve existing report and evidence data.
+
 ## 4. End-to-end acceptance (synthetic data only)
 
 Use obviously synthetic text (for example "Synthetic acceptance test — not a real allegation") and a harmless generated PNG or PDF. Never submit a real person's details or a real document.
