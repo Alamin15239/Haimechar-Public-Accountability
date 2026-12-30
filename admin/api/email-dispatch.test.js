@@ -69,3 +69,30 @@ test("dispatcher requires a configured private database after valid cron authent
     assert.deepEqual(res.body, { error: "Email dispatch is not configured" });
   });
 });
+
+
+test("dispatcher fails closed with a sanitized error when Resend is not configured", async () => {
+  const secret = "c".repeat(48);
+  await withEnv({
+    CRON_SECRET: secret,
+    ADMIN_DATABASE_URL: "postgresql://isolated.invalid/test",
+    RESEND_API_KEY: undefined,
+    EMAIL_FROM: undefined
+  }, async () => {
+    const originalError = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args);
+    try {
+      const res = response();
+      await emailDispatch({ method: "GET", headers: { authorization: "Bearer " + secret } }, res);
+      assert.equal(res.statusCode, 503);
+      assert.deepEqual(res.body, {
+        error: "Email dispatch is temporarily unavailable.",
+        code: "email_not_configured"
+      });
+      assert.deepEqual(logged, [["Private email dispatch unavailable:", "email_not_configured"]]);
+    } finally {
+      console.error = originalError;
+    }
+  });
+});
