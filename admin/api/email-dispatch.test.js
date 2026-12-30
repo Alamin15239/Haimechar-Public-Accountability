@@ -2,7 +2,29 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+// Unit-test boundary: stub the outbox dispatcher so these tests exercise only
+// the HTTP handler's authentication, configuration gates, and response mapping.
+// This is not a database, queue, or Resend integration test.
+const Module = require("node:module");
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === "./_lib/email-outbox"
+      && (parent?.filename || "").endsWith("/admin/api/email-dispatch.js")) {
+    return {
+      createResendDispatcher: () => async () => {
+        if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
+          const error = new Error("Email dispatch is not configured");
+          error.code = "email_not_configured";
+          throw error;
+        }
+        return { processed: 0, results: [] };
+      }
+    };
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
 const emailDispatch = require("./email-dispatch");
+Module._load = originalLoad;
 
 function response() {
   return {
@@ -32,7 +54,7 @@ async function withEnv(values, fn) {
 }
 
 test("dispatcher rejects non-GET requests before checking credentials", async () => {
-  await withEnv({ CRON_SECRET: "a".repeat(40), ADMIN_DATABASE_URL: undefined }, async () => {
+  await withEnv({ EMAIL_CRON_SECRET: "a".repeat(40), ADMIN_DATABASE_URL: undefined }, async () => {
     const res = response();
     await emailDispatch({ method: "POST", headers: {} }, res);
     assert.equal(res.statusCode, 405);
@@ -44,7 +66,7 @@ test("dispatcher rejects non-GET requests before checking credentials", async ()
 });
 
 test("dispatcher rejects missing, short, and incorrect cron credentials", async () => {
-  await withEnv({ CRON_SECRET: "a".repeat(40), ADMIN_DATABASE_URL: undefined }, async () => {
+  await withEnv({ EMAIL_CRON_SECRET: "a".repeat(40), ADMIN_DATABASE_URL: undefined }, async () => {
     for (const authorization of [undefined, "Bearer wrong", "Basic " + "a".repeat(40)]) {
       const res = response();
       await emailDispatch({ method: "GET", headers: { authorization } }, res);
@@ -52,7 +74,7 @@ test("dispatcher rejects missing, short, and incorrect cron credentials", async 
       assert.deepEqual(res.body, { error: "Unauthorized" });
       assert.equal(res.headers["X-Content-Type-Options"], "nosniff");
     }
-    process.env.CRON_SECRET = "short";
+    process.env.EMAIL_CRON_SECRET = "short";
     const shortSecretResponse = response();
     await emailDispatch({ method: "GET", headers: { authorization: "Bearer short" } }, shortSecretResponse);
     assert.equal(shortSecretResponse.statusCode, 401);
@@ -60,9 +82,19 @@ test("dispatcher rejects missing, short, and incorrect cron credentials", async 
   });
 });
 
+test("legacy CRON_SECRET does not authenticate the email dispatcher", async () => {
+  const secret = "legacy-cron-secret-".padEnd(48, "x");
+  await withEnv({ EMAIL_CRON_SECRET: undefined, CRON_SECRET: secret, ADMIN_DATABASE_URL: undefined }, async () => {
+    const res = response();
+    await emailDispatch({ method: "GET", headers: { authorization: "Bearer " + secret } }, res);
+    assert.equal(res.statusCode, 401);
+    assert.deepEqual(res.body, { error: "Unauthorized" });
+  });
+});
+
 test("dispatcher requires a configured private database after valid cron authentication", async () => {
   const secret = "b".repeat(48);
-  await withEnv({ CRON_SECRET: secret, ADMIN_DATABASE_URL: undefined }, async () => {
+  await withEnv({ EMAIL_CRON_SECRET: secret, ADMIN_DATABASE_URL: undefined }, async () => {
     const res = response();
     await emailDispatch({ method: "GET", headers: { authorization: "Bearer " + secret } }, res);
     assert.equal(res.statusCode, 503);
@@ -71,10 +103,25 @@ test("dispatcher requires a configured private database after valid cron authent
 });
 
 
+test("handler passes through the stubbed dispatcher result (unit test; no DB or Resend)", async () => {
+  const secret = "isolated-email-cron-secret-".padEnd(48, "x");
+  await withEnv({
+    EMAIL_CRON_SECRET: secret,
+    ADMIN_DATABASE_URL: "postgresql://isolated.invalid/test",
+    RESEND_API_KEY: "re_test_synthetic_only",
+    EMAIL_FROM: "Haimchar Test <test@example.invalid>"
+  }, async () => {
+    const res = response();
+    await emailDispatch({ method: "GET", headers: { authorization: "Bearer " + secret } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, { processed: 0, results: [] });
+  });
+});
+
 test("dispatcher fails closed with a sanitized error when Resend is not configured", async () => {
   const secret = "c".repeat(48);
   await withEnv({
-    CRON_SECRET: secret,
+    EMAIL_CRON_SECRET: secret,
     ADMIN_DATABASE_URL: "postgresql://isolated.invalid/test",
     RESEND_API_KEY: undefined,
     EMAIL_FROM: undefined
