@@ -27,8 +27,8 @@ test("the public form fails closed: it is hidden until the server confirms launc
   assert.match(page, /<section class="evidence-panel hidden" id="evidence-panel"/);
   // The submit control starts disabled so a missing Turnstile widget cannot be bypassed.
   assert.match(page, /<button class="button primary submit-btn" type="submit" id="report-submit" disabled>/);
-  // The static status card keeps the truthful "not open yet" wording from PR #27.
-  assert.match(page, /<b data-bn="[^"]*" data-en="Public submissions are not open yet">/);
+  // The static status card keeps truthful closed-state wording; JS reveals the form when open.
+  assert.match(page, /<b data-bn="[^"]*" data-en="Public submissions are currently closed">/);
   // The page script only reveals the form after an explicit server confirmation.
   assert.match(script, /config\.formExposed !== true[\s\S]*?return;/);
   assert.ok(script.indexOf("config.formExposed !== true") < script.lastIndexOf("revealForm();"));
@@ -146,9 +146,9 @@ test("the privacy notice discloses Turnstile, the rate-limit digest and the subm
   assert.match(privacy, /random identifier generated in your browser/);
   assert.match(privacy, /অপরিবর্তনীয় সারাংশ/);
   assert.match(privacy, /৯৮|৪৮ ঘণ্টা/);
-  assert.match(privacy, /<div class="notice" id="privacy-notice-en" data-open="/);
-  assert.match(privacy, /<div class="notice" id="privacy-notice-bn" data-open="/);
-  assert.match(privacyScript, /config\.formExposed !== true\) return;/);
+  assert.match(privacy, /<div class="notice" id="privacy-notice-en" data-closed="/);
+  assert.match(privacy, /<div class="notice" id="privacy-notice-bn" data-closed="/);
+  assert.match(privacyScript, /config\.formExposed !== false\) return;/);
   assert.doesNotMatch(privacy, /Last updated: 2[0-8] December/);
 });
 
