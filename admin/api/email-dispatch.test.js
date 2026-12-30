@@ -15,14 +15,14 @@ function response() {
   };
 }
 
-function withEnv(values, fn) {
+async function withEnv(values, fn) {
   const previous = {};
   for (const key of Object.keys(values)) {
     previous[key] = process.env[key];
     if (values[key] === undefined) delete process.env[key];
     else process.env[key] = values[key];
   }
-  try { return fn(); }
+  try { return await fn(); }
   finally {
     for (const key of Object.keys(values)) {
       if (previous[key] === undefined) delete process.env[key];
