@@ -48,6 +48,44 @@ test("citizen catch-all router rejects unknown and multi-segment routes without 
  assert.deepEqual(calls,[]);
 });
 
+test("citizen router dispatches production-shaped requests by URL pathname",async()=>{
+ // Production regression 2026-12-30: plain Vercel functions do not put
+ // catch-all path params in req.query, so {url, query:{}} is the real shape.
+ const calls=[],handler=loadRouter(calls);
+ for(const name of routeNames){
+  const res=response();
+  await handler({method:"GET",url:"/api/citizen/"+name,query:{}},res);
+  assert.equal(res.statusCode,202,name);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)),{handled:name});
+ }
+ assert.deepEqual(calls,routeNames);
+});
+
+test("citizen router keeps query string and rejects unknown or multi-segment URL paths",async()=>{
+ const calls=[],handler=loadRouter(calls);
+ const ok=response();
+ await handler({method:"GET",url:"/api/citizen/reports?id=abc-123",query:{id:"abc-123"}},ok);
+ assert.equal(ok.statusCode,202);
+ assert.deepEqual(JSON.parse(JSON.stringify(ok.body)),{handled:"reports"});
+ for(const url of ["/api/citizen/unknown","/api/citizen/login/extra","/api/citizen","/api/citizen/","/api/other/session"]){
+  const res=response();
+  await handler({method:"GET",url,query:{}},res);
+  assert.equal(res.statusCode,404,url);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)),{error:"Not found"});
+ }
+ assert.deepEqual(calls,["reports"]);
+});
+
+test("citizen router still accepts query route fallbacks",async()=>{
+ const calls=[],handler=loadRouter(calls);
+ for(const query of [{route:["session"]},{route:"session"},{"...route":["session"]} ]){
+  const res=response();
+  await handler({method:"GET",query},res);
+  assert.equal(res.statusCode,202);
+ }
+ assert.deepEqual(calls,["session","session","session"]);
+});
+
 test("real citizen router and handlers load without the admin deployment",()=>{
  // Production regression 2026-12-30: delete-report required a module under
  // admin/, which .vercelignore strips from the public deployment, so every
