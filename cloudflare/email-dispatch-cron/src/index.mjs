@@ -13,8 +13,8 @@ export function dispatcherUrl(adminOrigin) {
 }
 
 export async function invokeEmailDispatcher(env, fetchImpl = globalThis.fetch) {
-  if (typeof env?.CRON_SECRET !== "string" || env.CRON_SECRET.length < 32) {
-    throw new Error("CRON_SECRET is not configured");
+  if (typeof env?.EMAIL_CRON_SECRET !== "string" || env.EMAIL_CRON_SECRET.length < 32) {
+    throw new Error("EMAIL_CRON_SECRET is not configured");
   }
   if (typeof env?.VERCEL_PROTECTION_BYPASS !== "string" || env.VERCEL_PROTECTION_BYPASS.length < 16) {
     throw new Error("VERCEL_PROTECTION_BYPASS is not configured");
@@ -24,7 +24,7 @@ export async function invokeEmailDispatcher(env, fetchImpl = globalThis.fetch) {
   const response = await fetchImpl(url.toString(), {
     method: "GET",
     headers: {
-      Authorization: "Bearer " + env.CRON_SECRET,
+      Authorization: "Bearer " + env.EMAIL_CRON_SECRET,
       "x-vercel-protection-bypass": env.VERCEL_PROTECTION_BYPASS,
       Accept: "application/json"
     },
