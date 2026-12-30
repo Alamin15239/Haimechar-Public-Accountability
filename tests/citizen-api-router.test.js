@@ -47,3 +47,36 @@ test("citizen catch-all router rejects unknown and multi-segment routes without 
  }
  assert.deepEqual(calls,[]);
 });
+
+test("real citizen router and handlers load without the admin deployment",()=>{
+ // Production regression 2026-12-30: delete-report required a module under
+ // admin/, which .vercelignore strips from the public deployment, so every
+ // /api/citizen/* request crashed at module load. Loading the real router
+ // here fails if any handler again reaches outside the public bundle.
+ const handler=require("../api/citizen/[...route].js");
+ assert.equal(typeof handler,"function");
+});
+
+test("public api code never requires modules from the admin deployment",()=>{
+ const apiRoot=path.join(__dirname,"../api");
+ const offenders=[];
+ const walk=dir=>{
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+   const full=path.join(dir,entry.name);
+   if(entry.isDirectory())walk(full);
+   else if(entry.name.endsWith(".js")&&!entry.name.endsWith(".test.js")){
+    const text=fs.readFileSync(full,"utf8");
+    if(/require\(\s*["'][^"']*admin\//.test(text))offenders.push(path.relative(apiRoot,full));
+   }
+  }
+ };
+ walk(apiRoot);
+ assert.deepEqual(offenders,[]);
+});
+
+test("evidence-object-deletion copies stay identical across deployments",()=>{
+ const stripHeader=text=>text.replace(/^"use strict";\n(?:\n|\/\/[^\n]*\n)+/,'"use strict";\n\n');
+ const publicCopy=fs.readFileSync(path.join(__dirname,"../api/_lib/evidence-object-deletion.js"),"utf8");
+ const adminCopy=fs.readFileSync(path.join(__dirname,"../admin/api/_lib/evidence-object-deletion.js"),"utf8");
+ assert.equal(stripHeader(publicCopy),stripHeader(adminCopy));
+});
