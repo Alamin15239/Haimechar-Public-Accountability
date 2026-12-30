@@ -30,7 +30,7 @@ function createPage() {
     };
   }
   const elements = Object.fromEntries(
-    ["language", "year", "menu-toggle", "primary-navigation"].map((id) => [id, element()])
+    ["language-bn", "language-en", "year", "menu-toggle", "primary-navigation"].map((id) => [id, element()])
   );
   const document = {
     getElementById: (id) => elements[id] || null,
@@ -50,14 +50,17 @@ function createPage() {
 test("menu label follows language and expanded state", () => {
   const elements = createPage();
   const menu = elements["menu-toggle"];
-  const language = elements.language;
   assert.equal(menu.getAttribute("aria-label"), "মেনু খুলুন");
-  language.click();
+  assert.equal(elements["language-bn"].getAttribute("aria-pressed"), "true");
+  assert.equal(elements["language-en"].getAttribute("aria-pressed"), "false");
+  elements["language-en"].click();
+  assert.equal(elements["language-bn"].getAttribute("aria-pressed"), "false");
+  assert.equal(elements["language-en"].getAttribute("aria-pressed"), "true");
   assert.equal(menu.getAttribute("aria-label"), "Open navigation menu");
   menu.click();
   assert.equal(menu.getAttribute("aria-expanded"), "true");
   assert.equal(menu.getAttribute("aria-label"), "Close navigation menu");
-  language.click();
+  elements["language-bn"].click();
   assert.equal(menu.getAttribute("aria-label"), "মেনু বন্ধ করুন");
   menu.click();
   assert.equal(menu.getAttribute("aria-expanded"), "false");
