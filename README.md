@@ -28,7 +28,7 @@ Schema migrations:
 - `010_resend_email_outbox.sql`: private Resend outbox and delivery state.
 - `011_citizen_email_tokens.sql`: one-time email verification and password-reset tokens.
 - `012_runtime_default_privilege_hardening.sql`: removes overly broad default grants for future tables/sequences and restores explicit citizen/admin table grants.
-- `013_citizen_notifications_admin_email_update.sql`: column-level UPDATE grant (email_status, email_attempts, emailed_at, last_error_code) plus a restricted UPDATE policy so the private admin dispatcher can record report-status email outcomes on citizen_notifications. Not applied to production; rehearse on an isolated database first, and apply only after migration 012.
+- `013_citizen_notifications_admin_email_update.sql`: column-level UPDATE grant (email_status, email_attempts, emailed_at, last_error_code) plus a restricted UPDATE policy so the private admin dispatcher can record report-status email outcomes on citizen_notifications. The migration is in source control but has not been applied to isolated acceptance or production Neon; rehearse on the isolated acceptance branch and obtain explicit approval before applying it after migration 012.
 
 **Migration 007 status:** it passed apply/rerun and permission checks on the disposable Neon rehearsal branch `rehearsal-migration-007-20261229`. After the user's explicit approval, it was applied to production Neon on 2026-12-29. The `submission_key` column and partial unique index were verified on production `main`; the runtime role has INSERT/SELECT and remains denied UPDATE/DELETE.
 
