@@ -27,13 +27,16 @@ test("runbook names only variable names and hosts, never secret-shaped values", 
   assert.doesNotMatch(runbook, /\\b[0-9a-f]{32,}\\b/);
   assert.doesNotMatch(runbook, /-----BEGIN/);
   assert.doesNotMatch(runbook, /\\b1x0000/);
+  // Variable references appear as names only.
   for (const name of ["REPORT_INTAKE_PUBLIC_FORM_ENABLED", "EVIDENCE_UPLOAD_ENABLED", "CRON_SECRET", "R2_UPLOAD_GATEWAY_SECRET"]) {
     assert.ok(runbook.includes(name), name);
-    assert.doesNotMatch(runbook, new RegExp(name + "=(?!(?:true|false)`)[^`\\s]"), name + " must not carry a value");
+    // Boolean feature flags may show their on/off value; secrets never may.
+    assert.doesNotMatch(runbook, new RegExp(name + "=(?!(?:true|false)\\x60)[^\\x60\\s]"), name + " must not carry a value");
   }
 });
 
 test("runbook references real files, the newest migration and the real workflows", () => {
+  // Once the replay-protection migration lands, the runbook must reference it.
   if (migrations.includes("007_report_submission_key.sql")) assert.ok(runbook.includes("007_report_submission_key.sql"));
   if (migrations.includes("012_runtime_default_privilege_hardening.sql")) assert.ok(runbook.includes("012_runtime_default_privilege_hardening.sql"));
   assert.ok(runbook.includes(".github/workflows/production-health.yml"));
