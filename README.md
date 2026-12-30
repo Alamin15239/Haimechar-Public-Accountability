@@ -128,4 +128,4 @@ Configure these Vercel environment variables on the appropriate public/admin dep
 
 - `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `CRON_SECRET`: private admin Vercel project only. Use `Haimchar <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
 
-Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `admin/vercel.json`; These code changes do not perform a production deployment or database migration. Any production change requires separate owner authorization and an isolated rehearsal.
+Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `admin/vercel.json`. These code changes do not perform a production deployment or database migration. Any production change requires separate owner authorization and an isolated rehearsal.
