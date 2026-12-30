@@ -28,5 +28,5 @@ jobs:
             tests/citizen-session-lifecycle.test.js \
             tests/citizen-account-reset-flow.test.js \
             tests/citizen-password-reset-contract.test.js \
-            tests/citizen-email-fragment-security.test.js \\
+            tests/citizen-email-fragment-security.test.js \
             tests/citizen-email-queue-contract.test.js
