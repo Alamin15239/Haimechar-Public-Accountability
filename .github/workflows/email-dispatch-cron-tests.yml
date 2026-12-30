@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "cloudflare/email-dispatch-cron/**"
+      - "admin/api/email-dispatch.js"
+      - "admin/api/email-dispatch.test.js"
       - ".github/workflows/email-dispatch-cron-tests.yml"
   pull_request:
     paths:
@@ -21,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test cloudflare/email-dispatch-cron/tests/*.test.mjs
+      - run: node --test cloudflare/email-dispatch-cron/tests/*.test.mjs admin/api/email-dispatch.test.js
