@@ -16,17 +16,17 @@ test("runbook covers every required incident scenario", () => {
   ]) {
     assert.match(runbook, new RegExp("^### " + heading.replace(/[()]/g, "\\$&"), "m"), heading);
   }
-  assert.match(runbook, /## 2\\. Launch checklist/);
-  assert.match(runbook, /## 4\\. End-to-end acceptance/);
-  assert.match(runbook, /## 6\\. Retention/);
+  assert.match(runbook, /## 2\. Launch checklist/);
+  assert.match(runbook, /## 4\. End-to-end acceptance/);
+  assert.match(runbook, /## 6\. Retention/);
 });
 
 test("runbook names only variable names and hosts, never secret-shaped values", () => {
   assert.doesNotMatch(runbook, /bnc_live_[A-Za-z0-9]{4,}/);
-  assert.doesNotMatch(runbook, /postgres(ql)?:\\/\\/[^:\\s]+:[^@\\s]+@/);
-  assert.doesNotMatch(runbook, /\\b[0-9a-f]{32,}\\b/);
+  assert.doesNotMatch(runbook, /postgres(ql)?:\/\/[^:\s]+:[^@\s]+@/);
+  assert.doesNotMatch(runbook, /\b[0-9a-f]{32,}\b/);
   assert.doesNotMatch(runbook, /-----BEGIN/);
-  assert.doesNotMatch(runbook, /\\b1x0000/);
+  assert.doesNotMatch(runbook, /\b1x0000/);
   // Variable references appear as names only.
   for (const name of ["REPORT_INTAKE_PUBLIC_FORM_ENABLED", "EVIDENCE_UPLOAD_ENABLED", "CRON_SECRET", "R2_UPLOAD_GATEWAY_SECRET"]) {
     assert.ok(runbook.includes(name), name);
