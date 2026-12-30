@@ -8,15 +8,31 @@ async function api(path,options={}){
  return data;
 }
 function showTab(tab){
- document.querySelectorAll("[data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===tab));
+ document.querySelectorAll("[data-tab]").forEach(button=>{
+  const selected=button.dataset.tab===tab;
+  button.classList.toggle("active",selected);
+  button.setAttribute("aria-selected",String(selected));
+  button.tabIndex=selected?0:-1;
+ });
  ["login","register","reset"].forEach(name=>$("#"+name+"-form").hidden=name!==tab);
  $("#email-reset-request-form").hidden=tab!=="email-reset";
  $("#email-token-reset-form").hidden=tab!=="email-token-reset";
 }
-document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
-$("#forgot-link").addEventListener("click",()=>showTab("email-reset"));
+const tabButtons=[...document.querySelectorAll("[data-tab]")];
+tabButtons.forEach((button,index)=>{
+ button.addEventListener("click",()=>showTab(button.dataset.tab));
+ button.addEventListener("keydown",event=>{
+  let next=null;
+  if(event.key==="ArrowRight")next=tabButtons[(index+1)%tabButtons.length];
+  else if(event.key==="ArrowLeft")next=tabButtons[(index-1+tabButtons.length)%tabButtons.length];
+  else if(event.key==="Home")next=tabButtons[0];
+  else if(event.key==="End")next=tabButtons[tabButtons.length-1];
+  if(next){event.preventDefault();showTab(next.dataset.tab);next.focus();}
+ });
+});
+$("#forgot-link").addEventListener("click",()=>{showTab("email-reset");$("#email-reset-address").focus();});
 function showDashboard(citizen){
- authView.hidden=true;dashboard.hidden=false;$("#citizen-email").textContent=citizen.email||"";
+ authView.hidden=true;dashboard.hidden=false;$("#dashboard-heading").focus({preventScroll:true});$("#citizen-email").textContent=citizen.email||"";
  $("#verify-email").hidden=Boolean(citizen.email_verified_at);
  $("#verification-status").textContent=citizen.email_verified_at?"Email verified.":"Verify your email to receive report updates by email.";
  loadReports();loadNotifications();
@@ -32,7 +48,7 @@ $("#register-form").addEventListener("submit",async event=>{
  event.preventDefault();const button=event.submitter;button.disabled=true;setStatus("#register-status","");
  try{
   const result=await api("/api/citizen/register",{method:"POST",body:JSON.stringify({name:$("#register-name").value,email:$("#register-email").value,password:$("#register-password").value})});
-  $("#register-password").value="";$("#recovery-codes").textContent=result.recoveryCodes.join("\n");$("#recovery-panel").hidden=false;
+  $("#register-password").value="";$("#recovery-codes").textContent=result.recoveryCodes.join("\n");$("#recovery-panel").hidden=false;$("#recovery-heading").focus();
   $("#register-form").hidden=true;document.querySelectorAll("[data-tab]").forEach(item=>item.disabled=true);
   window.pendingCitizen=result.citizen;
  }catch(error){setStatus("#register-status",error.message);}finally{button.disabled=false;}
@@ -49,7 +65,7 @@ $("#email-reset-request-form").addEventListener("submit",async event=>{
 });
 $("#email-token-reset-form").addEventListener("submit",async event=>{
  event.preventDefault();const button=event.submitter;button.disabled=true;setStatus("#email-token-reset-status","");
- try{const result=await api("/api/citizen/reset-password",{method:"POST",body:JSON.stringify({token:window.emailResetToken,newPassword:$("#email-new-password").value})});$("#email-new-password").value="";window.emailResetToken=null;setStatus("#login-status",result.message);showTab("login");}
+ try{const result=await api("/api/citizen/reset-password",{method:"POST",body:JSON.stringify({token:window.emailResetToken,newPassword:$("#email-new-password").value})});$("#email-new-password").value="";window.emailResetToken=null;setStatus("#login-status",result.message);showTab("login");$("#login-email").focus();}
  catch(error){setStatus("#email-token-reset-status",error.message);}finally{button.disabled=false;}
 });
 $("#reset-form").addEventListener("submit",async event=>{
@@ -82,13 +98,14 @@ async function loadReportDetail(id){
  const panel=$("#report-detail");panel.hidden=false;panel.replaceChildren(element("p","muted","Loading report…"));
  try{
   const result=await api("/api/citizen/reports?id="+encodeURIComponent(id)),report=result.report;
-  panel.replaceChildren(element("p","eyebrow","YOUR PRIVATE REPORT · "+report.reference_code),element("h2","",report.title),
+  const detailHeading=element("h3","",report.title);detailHeading.tabIndex=-1;
+  panel.replaceChildren(element("p","eyebrow","YOUR PRIVATE REPORT · "+report.reference_code),detailHeading,
    element("p","meta","Status: "+report.status.replaceAll("_"," ")+" · Submitted "+new Date(report.submitted_at).toLocaleString()),
    element("p","",report.description),element("p","meta","Location: "+(report.location_text||"Not provided")));
-  const history=element("div","history");history.append(element("h3","","Activity"));
+  const history=element("div","history");history.append(element("h4","","Activity"));
   if(!result.events.length)history.append(element("p","muted","No updates yet."));
   for(const event of result.events)history.append(element("p","meta",event.event_type.replaceAll("_"," ")+" · "+new Date(event.created_at).toLocaleString()+(event.note?" · "+event.note:"")));
-  panel.append(history);
+  panel.append(history);detailHeading.focus({preventScroll:true});
   const actions=element("div","actions"),del=element("button","danger","Delete my report");
   del.type="button";del.addEventListener("click",()=>deleteReport(id,report.reference_code));actions.append(del);panel.append(actions);
  }catch(error){panel.replaceChildren(element("p","status",error.message));}

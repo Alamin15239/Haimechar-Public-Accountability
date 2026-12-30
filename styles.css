@@ -170,3 +170,120 @@ footer{background:linear-gradient(120deg,#0b2530,#123946)}
 @media(max-width:650px){.report-form .contact-block{padding:12px 12px 4px}.receipt-line strong{font-size:17px}}
 .report-form .button.secondary{background:#fff;color:var(--navy);border:1px solid #c9d6d0}
 .report-form .button.secondary:hover{background:#f1f6f3;border-color:var(--teal)}
+
+/* Accessibility & plain-language layer (WCAG 2.2 AA targets):
+   larger text, AA contrast, 44px+ targets, visible focus, forced colors,
+   320px reflow. Appended last so it wins over earlier layers. */
+:root{--muted:#46585c;--teal:#1f7a66}
+body{font-size:17px;line-height:1.8}
+p,li{overflow-wrap:break-word}
+.eyebrow{font-size:12px;letter-spacing:.6px}
+.eyebrow.plain{color:#35655c}
+.light .eyebrow.plain{color:#b7ddd0}
+.brand b{font-size:16px}
+.brand small{font-size:12.5px;color:#46585c}
+.nav nav a{font-size:15px;color:#33474d;min-height:44px;display:inline-flex;align-items:center;padding:10px 4px}
+.lang-switch{display:flex;gap:6px}
+.lang{min-width:52px;min-height:48px;font-size:14px;padding:10px 14px}
+.lang[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.menu-toggle{width:48px;height:48px}
+.notice-bar p{font-size:14px}
+.hero-lead{font-size:18px;line-height:1.9}
+.button,.nav-cta{min-height:52px;font-size:16px;padding:14px 22px}
+.text-link{font-size:16px;min-height:48px;display:inline-flex;align-items:center;padding:10px 4px;text-decoration:underline;text-underline-offset:4px}
+.disclaimer{font-size:14px;color:#d3e2dd;line-height:1.8}
+.art-caption span{font-size:13px}
+.art-note{font-size:13px}
+.hero-bottom>span{font-size:12px;color:#b9d2ca}
+.hero-bottom b{font-size:14px}
+.quick-points b{font-size:15px}
+.quick-points small{font-size:13.5px;color:#46585c;line-height:1.6}
+.section-head>p{font-size:16.5px;line-height:1.9;color:#3d5054}
+.principles p{font-size:15.5px;line-height:1.9;color:#3d5054}
+.principle-no{font-size:13px}
+.steps article>span{font-size:13px;color:#a8dcc9}
+.steps p{font-size:14.5px;line-height:1.85;color:#d2e4dd}
+.empty-state b{font-size:17px}
+.empty-state p{font-size:14.5px;color:#46585c}
+.status{font-size:12px;color:#1d6a52}
+.topics>span{font-size:12px;color:#46585c}
+.topics b{font-size:14px;padding:10px 15px}
+.submit-intro>p{font-size:16.5px;line-height:1.9;color:#3d5054}
+.privacy-card b,.warning b{font-size:15.5px}
+.privacy-card p,.warning p{font-size:14px;line-height:1.85;color:#3d5054}
+.how-to{background:#fff;border:1px solid #d9e6de;border-radius:12px;padding:20px 22px;margin-bottom:18px}
+.how-to h3{font-size:17px;margin:6px 0 10px;color:var(--navy)}
+.how-to ol,.how-to ul{margin:0 0 16px;padding-left:26px;display:grid;gap:8px}
+.how-to li{font-size:15.5px;line-height:1.85;color:#24383d}
+.how-to li::marker{font-weight:800;color:#1f7a66}
+.form-heading span{font-size:12px;color:#1f7a66}
+.form-heading b{font-size:21px;line-height:1.5}
+.report-form .form-intro{font-size:15.5px;line-height:1.9;color:#3d5054}
+.report-form label:not(.check){font-size:15px;gap:8px}
+.report-form input:not([type=checkbox]),.report-form textarea,.report-form select{font-size:16px;line-height:1.6;padding:14px;border:2px solid #7d948c;border-radius:8px;min-height:52px;background:#fff}
+.report-form textarea{min-height:150px}
+.report-form input::placeholder,.report-form textarea::placeholder{color:#5c6f6a}
+.report-form .check{font-size:15px;line-height:1.8;color:#24383d;min-height:48px;padding:8px 0;align-items:flex-start}
+.report-form .check input{width:26px;height:26px;margin-top:2px;flex:none}
+.report-form .opt{font-size:13.5px;color:#46585c}
+.report-form .contact-block legend{font-size:15px}
+.form-note{font-size:14px;line-height:1.85;color:#3d5054}
+.form-note a,.faq-list a,.how-to a{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.field-error{font-size:14.5px;font-weight:600;color:#8a2420}
+.form-alert{font-size:15.5px}
+.error-summary{border:3px solid #b3261e;background:#fdf0ef;border-radius:12px;padding:18px 20px}
+.error-summary h3{margin:0 0 6px;font-size:18px;color:#7a1f1c}
+.error-summary p{margin:0 0 10px;font-size:15px;color:#4a2320}
+.error-summary ul{margin:0;padding-left:22px;display:grid;gap:6px}
+.error-summary a{color:#8a2420;font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:15.5px;display:inline-block;padding:6px 0}
+.intake-status>p{font-size:15.5px;line-height:1.95;color:#33474d}
+.evidence-panel h3{font-size:17px}
+.evidence-choose{min-height:52px;font-size:15px;cursor:pointer}
+#evidence-input:focus-visible+.evidence-choose{outline:3px solid #b4531f;outline-offset:3px}
+.evidence-item{font-size:14px}
+.evidence-item b{font-size:14px}
+.evidence-status{font-size:13.5px}
+.receipt-line{font-size:15.5px}
+.fairness p{font-size:16px;line-height:1.95;color:#3d5054}
+.faq-list summary{font-size:16.5px;min-height:52px;padding:6px 0;line-height:1.6}
+.faq-list details p{font-size:15.5px;line-height:1.95;color:#3d5054}
+.footer-main>p{font-size:14px;color:#c9dbd5}
+.footer-brand small{color:#c9dbd5}
+.back-top{width:auto;height:auto;min-height:48px;padding:10px 16px;display:inline-flex;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.footer-bottom{font-size:13px;color:#c2d6cf;flex-wrap:wrap;gap:10px}
+.footer-bottom a{text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:8px 0}
+.published-report-category{font-size:12px}
+.published-report-card p{font-size:14.5px;color:#3d5054}
+.published-report-card small{font-size:12.5px;color:#46585c}
+:focus-visible{outline:3px solid #b4531f;outline-offset:3px}
+.hero :focus-visible,.process-section :focus-visible,footer :focus-visible{outline-color:#f2c078}
+.skip{font-size:16px;font-weight:700;padding:14px 18px;color:var(--navy)}
+main:focus{outline:none}
+@media(max-width:650px){
+ .notice-bar p{font-size:13.5px}
+ .nav nav a{font-size:16px;min-height:52px}
+ .hero-lead{font-size:16.5px}
+ .hero-actions .button{font-size:15px}
+ .faq-list summary{font-size:15.5px}
+ .steps p{font-size:14px}
+ .status{font-size:11px}
+}
+@media(max-width:380px){
+ .wrap{width:calc(100% - 32px)}
+ .steps{grid-template-columns:1fr}
+ .hero h1{font-size:34px}
+ .report-form{padding:20px 16px}
+ .evidence-item{grid-template-columns:1fr}
+ .evidence-status{text-align:left}
+ .receipt-line strong{font-size:16px;overflow-wrap:anywhere}
+ .brand small{display:none}
+}
+@media(forced-colors:active){
+ :focus-visible{outline:3px solid Highlight;outline-offset:3px}
+ .button,.nav-cta,.lang,.menu-toggle,.evidence-choose,.back-top{border:2px solid ButtonText;forced-color-adjust:none}
+ .lang[aria-pressed="true"]{background:Highlight;color:HighlightText}
+ .report-form input,.report-form textarea,.report-form select{border:2px solid ButtonText}
+ .error-summary,.form-alert{border:3px solid MarkText}
+ .skip{border:2px solid ButtonText}
+ .hero-art{display:none}
+}

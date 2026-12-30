@@ -1,5 +1,5 @@
 (() => {
-  const button = document.getElementById("language");
+  const languageButtons = { bn: document.getElementById("language-bn"), en: document.getElementById("language-en") };
   const year = document.getElementById("year");
   const menuButton = document.getElementById("menu-toggle");
   const nav = document.getElementById("primary-navigation");
@@ -28,8 +28,10 @@
     document.documentElement.lang = next;
     document.body.classList.toggle("lang-en", next === "en");
     applyTranslations(document);
-    button.textContent = next === "bn" ? "EN" : "বাংলা";
-    button.setAttribute("aria-label", next === "bn" ? "Switch to English" : "বাংলায় পরিবর্তন করুন");
+    for (const [code, btn] of Object.entries(languageButtons)) {
+      if (btn) btn.setAttribute("aria-pressed", String(code === next));
+    }
+    nav.setAttribute("aria-label", next === "bn" ? "প্রধান মেনু" : "Main navigation");
     updateMenuLabel();
     document.title = next === "bn"
       ? "হাইমচর জনস্বার্থ ও দুর্নীতি পর্যবেক্ষণ | Haimechar Public Accountability"
@@ -38,7 +40,9 @@
     languageListeners.forEach((listener) => listener());
   }
 
-  button.addEventListener("click", () => setLanguage(language === "bn" ? "en" : "bn"));
+  for (const [code, btn] of Object.entries(languageButtons)) {
+    if (btn) btn.addEventListener("click", () => setLanguage(code));
+  }
 
   function updateMenuLabel() {
     menuButton.setAttribute("aria-label", nav.classList.contains("is-open")
@@ -58,7 +62,10 @@
   });
   nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu();
+    if (event.key === "Escape" && nav.classList.contains("is-open")) {
+      closeMenu();
+      menuButton.focus();
+    }
   });
   document.addEventListener("click", (event) => {
     if (!nav.contains(event.target) && !menuButton.contains(event.target)) closeMenu();
@@ -80,12 +87,13 @@
           const category = document.createElement("span");
           category.className = "published-report-category";
           category.textContent = String(report.category || "Public interest").replaceAll("_", " ");
+          category.lang = "en";
           const heading = document.createElement("h3");
           heading.textContent = report.title || "Public report";
           const summary = document.createElement("p");
           summary.textContent = report.public_summary || "";
           const reference = document.createElement("small");
-          reference.textContent = "Reference: " + String(report.reference_code || "");
+          reference.textContent = (language === "bn" ? "রসিদ নম্বর: " : "Reference: ") + String(report.reference_code || "");
           card.append(category, heading, summary, reference);
           container.append(card);
         });
@@ -172,15 +180,28 @@
       }
     }
 
+    function announce(message) {
+      const region = document.getElementById("form-status");
+      if (region) region.textContent = message;
+    }
+
     function showAlert(messageKey, params) {
       alertBox.textContent = t(messageKey, params);
+      alertBox.dataset.key = messageKey;
+      alertBox.dataset.params = JSON.stringify(params || null);
       alertBox.className = "form-alert";
       alertBox.classList.remove("hidden");
+      announce(alertBox.textContent);
+      alertBox.focus();
     }
 
     function hideAlert() {
       alertBox.classList.add("hidden");
       alertBox.textContent = "";
+      delete alertBox.dataset.key;
+      delete alertBox.dataset.params;
+      const summary = document.getElementById("error-summary");
+      if (summary) summary.classList.add("hidden");
     }
 
     function clearErrors() {
@@ -190,22 +211,67 @@
       hideAlert();
     }
 
-    function renderErrors(errors) {
+    const fieldLabels = {
+      category: ["বিষয়", "Topic"], title: ["সংক্ষিপ্ত শিরোনাম", "Short title"],
+      description: ["কী ঘটেছে", "What happened"], date: ["ঘটনার তারিখ", "Date"],
+      location: ["স্থান", "Location"], name: ["নাম", "Name"], email: ["ইমেইল", "Email"],
+      phone: ["ফোন", "Phone"], "contact-consent": ["যোগাযোগের সম্মতি", "Contact consent"],
+      turnstile: ["নিরাপত্তা পরীক্ষা", "Security check"]
+    };
+
+    function renderErrors(rawErrors, options = {}) {
+      // Validation uses "incidentDate"; the control/error ids use "date".
+      const errors = { ...rawErrors };
+      if (errors.incidentDate) { errors.date = errors.incidentDate; delete errors.incidentDate; }
       for (const name of fields) setFieldError(name, errors[name] || null);
       setFieldError("contact-consent", errors.contactConsent || null);
       if (errors.turnstile) {
         turnstileError.textContent = t(errors.turnstile);
         turnstileError.classList.remove("hidden");
+      } else {
+        turnstileError.classList.add("hidden");
       }
-      const first = form.querySelector('[aria-invalid="true"]');
-      if (first) first.focus();
+      // Error summary: one place that lists every problem, with links that
+      // move focus straight to the field. Shown only for real problems.
+      const summary = document.getElementById("error-summary");
+      const list = document.getElementById("error-summary-list");
+      const entries = Object.entries(errors).filter(([, key]) => key);
+      if (summary && list) {
+        list.replaceChildren();
+        for (const [name, key] of entries) {
+          const targetId = name === "turnstile" ? "turnstile-widget"
+            : name === "contactConsent" ? "f-contact-consent" : "f-" + name;
+          const labelName = name === "contactConsent" ? "contact-consent" : name;
+          const item = document.createElement("li");
+          const link = document.createElement("a");
+          link.href = "#" + targetId;
+          link.textContent = (fieldLabels[labelName] ? fieldLabels[labelName][language === "en" ? 1 : 0] : labelName) + ": " + t(key);
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            const target = document.getElementById(targetId);
+            if (target) {
+              if (!target.hasAttribute("tabindex") && !/^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(target.tagName)) {
+                target.setAttribute("tabindex", "-1");
+              }
+              target.focus();
+              target.scrollIntoView({ block: "center" });
+            }
+          });
+          item.append(link);
+          list.append(item);
+        }
+        summary.classList.toggle("hidden", entries.length === 0);
+        if (entries.length && options.focus !== false) summary.focus();
+      }
     }
 
     languageListeners.add(() => {
       if (!form.classList.contains("hidden")) {
         submitButton.textContent = submitting ? t("submitting") : (language === "bn" ? "গোপনে জমা দিন" : "Submit privately");
-        const errors = intake.validateReportForm(readForm());
-        if (Object.keys(errors).length) renderErrors(errors);
+        const summary = document.getElementById("error-summary");
+        if (summary && !summary.classList.contains("hidden")) {
+          renderErrors(intake.validateReportForm(readForm()), { focus: false });
+        }
       }
       if (!alertBox.classList.contains("hidden") && alertBox.dataset.key) {
         alertBox.textContent = t(alertBox.dataset.key, JSON.parse(alertBox.dataset.params || "null"));
@@ -257,6 +323,7 @@
       if (Object.keys(errors).length) return renderErrors(errors);
 
       submitting = true;
+      announce(t("submitting"));
       submitButton.disabled = true;
       submitButton.setAttribute("aria-busy", "true");
       submitButton.textContent = t("submitting");
@@ -323,6 +390,7 @@
       } else {
         panel.classList.add("hidden");
       }
+      announce(language === "bn" ? "তথ্যটি গোপনে জমা হয়েছে। রসিদ নম্বর: " + String(payload.referenceCode || "") : "Your report has been received privately. Reference: " + String(payload.referenceCode || ""));
       result.focus();
       result.scrollIntoView({ block: "center" });
     }
@@ -454,6 +522,8 @@
         return;
       }
       revealForm();
+      const dateInput = input("date");
+      if (dateInput) dateInput.max = new Date().toISOString().slice(0, 10);
       loadTurnstile(config.turnstileSiteKey);
     })();
   }
