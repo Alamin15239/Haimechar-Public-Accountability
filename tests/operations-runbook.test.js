@@ -49,7 +49,7 @@ test("migration 012 rehearsal requires production-equivalent role and object own
   assert.match(runbook, /haimechar_owner/);
   assert.match(runbook, /CREATEROLE.*CREATEDB.*BYPASSRLS/);
   assert.match(runbook, /Do not apply migration 012 to either branch/);
-  assert.match(runbook, /do not copy production data into non-production/i);
+  assert.match(runbook, /do not clone production citizen data into the test environment/i);
 });
 
 test("runbook forbids the actions the project constraints prohibit", () => {
