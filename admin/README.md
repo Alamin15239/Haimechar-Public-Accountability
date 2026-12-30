@@ -25,7 +25,7 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 - Exact Origin checks on state-changing requests.
 - No public sign-up route.
 - Admin review APIs require an authenticated session and use ADMIN_DATABASE_URL.
-- The Resend dispatcher exists only in this private project, requires the dedicated CRON_SECRET, and is invoked every five minutes by the separate Cloudflare Worker. Never configure Resending credentials or ADMIN_DATABASE_URL in the public project.
+- The Resend dispatcher exists only in this private project, requires the dedicated CRON_SECRET, and is invoked every five minutes by the separate Cloudflare Worker. Never configure Resend credentials or ADMIN_DATABASE_URL in the public project.
 - The private admin API implements authenticated evidence download, deletion and rescan routes. It reads storage keys server-side only; storage keys and evidence bytes are never returned to browser JavaScript. Downloads require a clean scan state and matching size/SHA-256 integrity checks.
 - Case activity and internal reviewer notes are stored in report_events; those notes are not part of the public verified-reports view.
 - Publication requires explicit publication consent, verified status, a neutral public summary, and an eligible case status.
@@ -36,6 +36,7 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 
 - Citizen email verification and email-based password reset are implemented on main. The production catalog contains the email-outbox and email-token tables, but isolated Resend/browser acceptance remains outstanding. Verify the schema and grants before any migration action; do not rerun migrations 010 or 011 blindly.
 - The five-minute schedule is defined in cloudflare/email-dispatch-cron/wrangler.toml, not in Vercel. The Worker calls the existing private dispatcher; database access and Resend delivery stay in the private admin deployment.
+- The Worker also requires a Vercel Protection Bypass for Automation token, stored only as the VERCEL_PROTECTION_BYPASS Worker secret, because private admin SSO protection remains enabled.
 - Keep CRON_SECRET, ADMIN_DATABASE_URL, and Resend credentials unconfigured until isolated acceptance passes. The dispatcher must fail closed when required configuration is absent.
 
 ## Not yet enabled
