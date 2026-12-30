@@ -23,8 +23,15 @@ Schema migrations:
 - `005_evidence_rescan_claims.sql`: expiring administrator rescan claims and the minimum admin update permission needed to prevent concurrent rescans.
 - `006_ai_evidence_verification.sql`: admin-only verification run, finding, evidence-analysis and source-registry tables.
 - `007_report_submission_key.sql`: nullable, uniquely indexed `submission_key` so retried or double-submitted reports return the original receipt instead of creating duplicates.
+- `008_admin_session_revocation.sql`: database-backed administrator session revocation.
+- `009_citizen_accounts.sql`: citizen accounts, sessions, recovery codes, notifications and report ownership.
+- `010_resend_email_outbox.sql`: private Resend outbox and delivery state.
+- `011_citizen_email_tokens.sql`: one-time email verification and password-reset tokens.
+- `012_runtime_default_privilege_hardening.sql`: removes overly broad default grants for future tables/sequences and restores explicit citizen/admin table grants.
 
-**Migration 007 status:** it passed apply/rerun and permission checks on the disposable Neon rehearsal branch `rehearsal-migration-007-20261229`. After the user's explicit production-launch approval, it was applied to production Neon on 2026-12-29. The `submission_key` column and partial unique index were verified on production `main`; the runtime role has INSERT/SELECT and remains denied UPDATE/DELETE.
+**Migration 007 status:** it passed apply/rerun and permission checks on the disposable Neon rehearsal branch `rehearsal-migration-007-20261229`. After the user's explicit approval, it was applied to production Neon on 2026-12-29. The `submission_key` column and partial unique index were verified on production `main`; the runtime role has INSERT/SELECT and remains denied UPDATE/DELETE.
+
+**Migrations 008–011 status:** a read-only production catalog check on 2026-12-30 found the administrator-session, citizen-account, citizen-session, recovery-code, notification, email-outbox and email-token tables. Table presence alone does not prove that every function, grant, provider integration or browser flow is accepted. Do not rerun these migrations blindly. Verify the exact schema and grants before any further database change.
 
 Important tables and views:
 - `reports`: private submissions, optional reporter contact details, consent, review and verification status.
@@ -103,7 +110,7 @@ Still outstanding before public launch:
 - Verify the deployed gateway and production integration as part of that controlled acceptance.
 - Review obsolete ClamAV environment variables and the old scanner project; remove them only after confirming they are unused and supported deletion controls are available.
 
-**Safety boundaries:** production deployment and public launch have been approved, but the public intake flag must stay off until the remaining live acceptance gates pass. Do not expose secrets, bypass admin SSO, or treat automated findings as proof of wrongdoing. Do not announce public availability or invite submissions until the acceptance gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Human review remains necessary: automated findings are leads, not truth or fraud verdicts.
+**Safety boundaries:** repository state does not itself authorize a production deployment or public launch. Keep the public intake flag off until the remaining live acceptance gates pass and the owner separately authorizes launch. Do not expose secrets, bypass Vercel deployment protection, or treat automated findings as proof of wrongdoing. Do not announce public availability or invite submissions until the acceptance gates are completed and verified. Do not promise anonymity. Do not store raw IP addresses. Human review remains necessary: automated findings are leads, not truth or fraud verdicts.
 
 The site is an independent citizen initiative, not a government body or official Anti-Corruption Commission intake channel. It is not an emergency or law-enforcement service. For urgent or formal complaints, use the relevant official authority's own reporting channel.
 
@@ -113,12 +120,12 @@ No real cases, statistics, officials, partners or endorsements are included. Pub
 
 Haimchar queues report-status notification email for citizen accounts whose email address has been verified. The public application can enqueue through the admin review workflow, but it has no email-dispatch endpoint and no Resend credential. The private admin Vercel project runs the authenticated `/api/email-dispatch` cron using its private `ADMIN_DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
 
-Citizen email verification and email-based password reset are implemented on this feature branch. Tokens are hashed, expiring and single-use; recovery codes remain as a backup. Migration 011 and isolated Resend acceptance are required before release.
+Citizen email verification and email-based password reset are implemented on `main`. Tokens are hashed, expiring and single-use; recovery codes remain as a backup. The production catalog contains the email-token table, but isolated Resend/browser acceptance remains required before release.
 
-Migration `010_resend_email_outbox.sql` creates the outbox. It is included in the citizen-account feature branch and must be rehearsed on an isolated Neon branch before production application.
+Migration `010_resend_email_outbox.sql` creates the outbox. The production catalog contains this table; verify its schema and grants rather than rerunning the migration. End-to-end Resend acceptance is still outstanding.
 
 Configure these Vercel environment variables on the appropriate public/admin deployment environments before enabling delivery:
 
 - `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `CRON_SECRET`: private admin Vercel project only. Use `Haimchar <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
 
-Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `admin/vercel.json`; no production deployment or database migration is performed by this feature branch.
+Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `admin/vercel.json`; These code changes do not perform a production deployment or database migration. Any production change requires separate owner authorization and an isolated rehearsal.
