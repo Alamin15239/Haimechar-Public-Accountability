@@ -1,5 +1,5 @@
 const crypto=require("crypto");
-const {neon,normalizeEmail,validEmail,passwordMatches,hashSecret,setCookie,createSession,originAllowed,PASSWORD_MIN,PASSWORD_MAX}=require("../_lib/citizen-auth");
+const {neon,normalizeEmail,validEmail,passwordMatches,hashSecret,setCookie,createSession,originAllowed,PASSWORD_MIN,PASSWORD_MAX}=require("../citizen-auth");
 function fingerprint(email,req,env){
  if(typeof env.CITIZEN_AUTH_SECRET!=="string"||Buffer.byteLength(env.CITIZEN_AUTH_SECRET)<32)throw new Error("Citizen auth secret is not configured");
  const ip=String(req.headers["x-vercel-forwarded-for"]||req.headers["x-forwarded-for"]||"").split(",")[0].trim().slice(0,80);

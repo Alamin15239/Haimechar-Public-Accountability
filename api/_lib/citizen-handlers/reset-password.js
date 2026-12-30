@@ -1,6 +1,6 @@
 "use strict";
 const crypto=require("crypto");
-const {neon,normalizeEmail,validEmail,hashSecret,passwordHash,clearCookie,originAllowed,PASSWORD_MIN,PASSWORD_MAX}=require("../_lib/citizen-auth");
+const {neon,normalizeEmail,validEmail,hashSecret,passwordHash,clearCookie,originAllowed,PASSWORD_MIN,PASSWORD_MAX}=require("../citizen-auth");
 module.exports=async function(req,res){
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");
  if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed"});}

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/consolidate-citizen-api-functions
       - "hardening/**"
       - "tests/**"
   pull_request:

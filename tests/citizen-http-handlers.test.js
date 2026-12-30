@@ -36,9 +36,9 @@ const auth=(overrides={})=>({
 const request=(method,body={},origin="https://haimechar.example")=>({method,body,headers:{origin}});
 
 test("forgot-password rejects non-POST requests with safe headers",async()=>{
- const handler=loadHandler("api/citizen/forgot-password.js",{
-  "../_lib/citizen-auth":auth(),
-  "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
+ const handler=loadHandler("api/_lib/citizen-handlers/forgot-password.js",{
+  "../citizen-auth":auth(),
+  "../citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
  });
  const res=response();await handler(request("GET"),res);
  assert.equal(res.statusCode,405);assert.equal(res.headers.Allow,"POST");
@@ -48,18 +48,18 @@ test("forgot-password rejects non-POST requests with safe headers",async()=>{
 
 test("forgot-password rejects an untrusted origin before database access",async()=>{
  let dbCalls=0;
- const handler=loadHandler("api/citizen/forgot-password.js",{
-  "../_lib/citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];}}),
-  "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
+ const handler=loadHandler("api/_lib/citizen-handlers/forgot-password.js",{
+  "../citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];}}),
+  "../citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
  });
  const res=response();await handler(request("POST",{email:"citizen@example.test"} , "https://attacker.example"),res);
  assert.equal(res.statusCode,403);assert.equal(dbCalls,0);
 });
 
 test("forgot-password returns the same generic response for malformed addresses",async()=>{
- const handler=loadHandler("api/citizen/forgot-password.js",{
-  "../_lib/citizen-auth":auth(),
-  "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
+ const handler=loadHandler("api/_lib/citizen-handlers/forgot-password.js",{
+  "../citizen-auth":auth(),
+  "../citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
  });
  const res=response();await handler(request("POST",{email:"not-an-email"}),res);
  assert.equal(res.statusCode,200);assert.deepEqual(JSON.parse(JSON.stringify(res.body)),{
@@ -69,8 +69,8 @@ test("forgot-password returns the same generic response for malformed addresses"
 
 test("reset-password rejects weak passwords and malformed tokens before database access",async()=>{
  let dbCalls=0;
- const handler=loadHandler("api/citizen/reset-password.js",{
-  "../_lib/citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];}}),
+ const handler=loadHandler("api/_lib/citizen-handlers/reset-password.js",{
+  "../citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];}}),
   "crypto":require("node:crypto")
  },{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:"x".repeat(40)});
  const weak=response();await handler(request("POST",{token:"A".repeat(43),newPassword:"short"}),weak);
@@ -82,8 +82,8 @@ test("reset-password rejects weak passwords and malformed tokens before database
 test("reset-password consumes a well-formed token through the handler and clears the session cookie",async()=>{
  let queryCount=0;
  const sql=async()=>{queryCount++;return queryCount===1?[{attempts:1}]:[];};
- const handler=loadHandler("api/citizen/reset-password.js",{
-  "../_lib/citizen-auth":auth({neon:()=>sql}),
+ const handler=loadHandler("api/_lib/citizen-handlers/reset-password.js",{
+  "../citizen-auth":auth({neon:()=>sql}),
   "crypto":require("node:crypto")
  },{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:"x".repeat(40)});
  const res=response();await handler(request("POST",{token:"A".repeat(43),newPassword:"a-secure-password-123"}),res);
@@ -95,9 +95,9 @@ test("reset-password consumes a well-formed token through the handler and clears
 
 test("session endpoint rejects state-changing requests from untrusted origins",async()=>{
  let dbCalls=0;
- const handler=loadHandler("api/citizen/session.js",{
-  "../_lib/citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];},requireCitizen:async()=>({id:"citizen-1"})}),
-  "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true})}
+ const handler=loadHandler("api/_lib/citizen-handlers/session.js",{
+  "../citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];},requireCitizen:async()=>({id:"citizen-1"})}),
+  "../citizen-email":{issueAndQueue:async()=>({queued:true})}
  });
  const res=response();await handler(request("POST",{},"https://attacker.example"),res);
  assert.equal(res.statusCode,403);assert.equal(dbCalls,0);

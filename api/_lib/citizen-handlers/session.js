@@ -1,6 +1,6 @@
 "use strict";
-const {neon,requireCitizen,originAllowed}=require("../_lib/citizen-auth");
-const {issueAndQueue}=require("../_lib/citizen-email");
+const {neon,requireCitizen,originAllowed}=require("../citizen-auth");
+const {issueAndQueue}=require("../citizen-email");
 module.exports=async function(req,res){
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");
  if(!["GET","POST"].includes(req.method)){res.setHeader("Allow","GET, POST");return res.status(405).json({error:"Method not allowed"});}

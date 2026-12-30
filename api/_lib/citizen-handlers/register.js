@@ -3,8 +3,8 @@ const crypto = require("crypto");
 const {
   neon, normalizeEmail, validEmail, passwordHash, createRecoveryCodes,
   hashSecret, setCookie, originAllowed, PASSWORD_MIN, PASSWORD_MAX
-} = require("../_lib/citizen-auth");
-const { issueAndQueue } = require("../_lib/citizen-email");
+} = require("../citizen-auth");
+const { issueAndQueue } = require("../citizen-email");
 
 function fingerprint(email, req, env) {
   if (typeof env.CITIZEN_AUTH_SECRET !== "string" || Buffer.byteLength(env.CITIZEN_AUTH_SECRET) < 32) {

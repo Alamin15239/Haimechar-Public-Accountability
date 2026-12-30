@@ -1,6 +1,6 @@
 "use strict";
-const {neon,normalizeEmail,validEmail,hashSecret,originAllowed}=require("../_lib/citizen-auth");
-const {issueAndQueue,rateLimit}=require("../_lib/citizen-email");
+const {neon,normalizeEmail,validEmail,hashSecret,originAllowed}=require("../citizen-auth");
+const {issueAndQueue,rateLimit}=require("../citizen-email");
 const GENERIC={accepted:true,message:"If an active account exists for that address, a password reset link will be sent."};
 module.exports=async function(req,res){
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");

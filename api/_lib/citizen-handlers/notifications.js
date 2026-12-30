@@ -1,4 +1,4 @@
-const {neon,requireCitizen,originAllowed}=require("../_lib/citizen-auth");
+const {neon,requireCitizen,originAllowed}=require("../citizen-auth");
 module.exports=async function(req,res){
  res.setHeader("Cache-Control","private,no-store");res.setHeader("X-Content-Type-Options","nosniff");
  if(!["GET","POST"].includes(req.method)){res.setHeader("Allow","GET, POST");return res.status(405).json({error:"Method not allowed"})}
