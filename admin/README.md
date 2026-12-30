@@ -26,7 +26,7 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 - No public sign-up route.
 - Admin review APIs require an authenticated session and use `ADMIN_DATABASE_URL`.
 - The Resend dispatcher exists only in this private project, requires the dedicated `CRON_SECRET`, and runs every five minutes. Never configure Resend credentials or `ADMIN_DATABASE_URL` in the public project.
-- Evidence metadata is readable only through explicitly granted columns; `storage_key` is not readable by the admin runtime role. No file download route exists yet.
+- The private admin API implements authenticated evidence download, deletion and rescan routes. It reads storage keys server-side only; storage keys and evidence bytes are never returned to browser JavaScript. Downloads require a clean scan state and matching size/SHA-256 integrity checks.
 - Case activity and internal reviewer notes are stored in `report_events`; those notes are not part of the public verified-reports view.
 - Publication requires explicit publication consent, verified status, a neutral public summary, and an eligible case status.
 - Every review update creates an audit event.
@@ -34,9 +34,9 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 
 ## Email release gate
 
-- Citizen email verification and email-based password reset are implemented on the feature branch. Migration 011 and isolated Resend acceptance are required before release; keep the dispatcher disabled until that acceptance passes.
-- Migrations 010 and 011 must be rehearsed in order on an isolated Neon branch. Do not apply them to production as part of this feature branch.
+- Citizen email verification and email-based password reset are implemented on `main`. The production catalog contains the email-outbox and email-token tables, but isolated Resend/browser acceptance remains outstanding. Verify the schema and grants before any migration action; do not rerun migrations 010 or 011 blindly.
+- The private dispatcher is scheduled every five minutes by `admin/vercel.json`. Keep the required provider/database credentials unconfigured until isolated acceptance passes; the route must fail closed when required configuration is absent.
 
 ## Not yet enabled
 
-Do not treat this project as operational until the administrator completes an authenticated end-to-end sign-in, authorization, review and publication test. Evidence-file download and upload are not enabled; only safe attachment metadata can be reviewed. Evidence objects must remain private. Evidence-file access is not enabled; evidence must remain private.
+Do not treat this project as operational until the administrator completes authenticated end-to-end sign-in, authorization, review, evidence-access and publication tests. Admin download/delete/rescan route handlers are implemented, but their live Vercel + Neon + R2 + Bouncer acceptance is still outstanding. Evidence upload belongs to the public report-intake flow and remains disabled while the public intake flags are off. Evidence objects must remain private; only clean, integrity-verified files may be downloaded by an authenticated administrator.

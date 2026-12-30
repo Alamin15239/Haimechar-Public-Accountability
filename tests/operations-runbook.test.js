@@ -38,6 +38,7 @@ test("runbook names only variable names and hosts, never secret-shaped values", 
 test("runbook references real files, the newest migration and the real workflows", () => {
   // Once the replay-protection migration lands, the runbook must reference it.
   if (migrations.includes("007_report_submission_key.sql")) assert.ok(runbook.includes("007_report_submission_key.sql"));
+  if (migrations.includes("012_runtime_default_privilege_hardening.sql")) assert.ok(runbook.includes("012_runtime_default_privilege_hardening.sql"));
   assert.ok(runbook.includes(".github/workflows/production-health.yml"));
   assert.equal(workflows.includes("production-health.yml"), true);
   assert.match(runbook, /Rollback and recovery/);

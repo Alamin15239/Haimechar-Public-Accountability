@@ -27,10 +27,10 @@ The scheduled GitHub workflow `.github/workflows/production-health.yml` runs the
 
 Do not announce or open the public form until every item is done and recorded.
 
-1. Apply migration `007_report_submission_key.sql` (section 3) and confirm the column exists.
-2. Merge the intake and admin pull requests and let both Vercel production deployments reach READY.
+1. Confirm migration `007_report_submission_key.sql` is already present and verify its column/index; do not rerun it blindly.
+2. Confirm required code changes are merged. Production deployment still requires separate owner authorization; both Vercel projects must reach READY after an approved deployment.
 3. Complete the end-to-end acceptance run (section 4) with synthetic data.
-4. Set `REPORT_INTAKE_PUBLIC_FORM_ENABLED=true` in the public project's Production environment and redeploy. This is the only step that makes the form visible.
+4. Only after explicit owner launch approval, set `REPORT_INTAKE_PUBLIC_FORM_ENABLED=true` in the public project's Production environment and redeploy. This is the only step that makes the form visible.
 5. Re-check `/api/config` shows `formExposed: true`, then complete acceptance items 1–9 again against production with synthetic data.
 6. Update the privacy notice date if wording changed.
 
@@ -38,21 +38,19 @@ To close the form again (incident or maintenance), unset `REPORT_INTAKE_PUBLIC_F
 
 ## 3. Migrations
 
-Migrations are plain SQL files applied as the database owner. Never run them from an automated task.
+Migrations are plain SQL files applied as the database owner. Never run them from an automated task or against production without explicit owner authorization.
 
-```bash
-# From a machine with psql and the owner connection string available securely:
-psql "$NEON_OWNER_URL" -v ON_ERROR_STOP=1 -f db/migrations/007_report_submission_key.sql
-# Verify (read-only):
-psql "$NEON_OWNER_URL" -c "\d public.reports" | grep submission_key
-psql "$NEON_OWNER_URL" -c "SELECT indexname FROM pg_indexes WHERE tablename='reports' AND indexname='reports_submission_key_idx';"
-```
+Migration 007 was applied to production on 2026-12-29 after its disposable-branch rehearsal; verify the submission_key column and index rather than rerunning it. A read-only production catalog check on 2026-12-30 found the tables introduced by migrations 008–011. This confirms table presence only; verify functions, constraints, RLS policies, role grants and live integrations before relying on those features.
 
-Rehearse first on a disposable Neon branch (Neon console → Branches → create branch from `main`), apply, run the verification queries above, then delete the branch.
+**Security finding — default privileges:** the production catalog inspection found that the haimechar_owner default privileges grant haimechar_runtime SELECT/INSERT/UPDATE/DELETE on future public tables and grant haimechar_admin SELECT on future public tables. Those defaults also resulted in grants beyond the intended migration 009 matrix on citizen tables. Migration 012_runtime_default_privilege_hardening.sql removes those defaults and resets the citizen/admin table grants to the explicit least-privilege matrix.
 
-Rollback and recovery: migration 007 is additive and idempotent. To roll back, deploy the previous application revision first, then as the owner run `DROP INDEX IF EXISTS public.reports_submission_key_idx; ALTER TABLE public.reports DROP COLUMN IF EXISTS submission_key;`. No existing report data is modified by applying or removing it.
+Migration 012 is a corrective schema change, not yet accepted for production. First rehearse the complete schema on the empty non-production Neon project using synthetic data only; do not clone production citizen data into the test environment. Confirm the default ACLs are empty for the two application roles, then verify each table's grants, RLS policies, functions and the citizen/email tests. Only after a separate owner approval may migration 012 be applied to production.
 
-If the intake route is deployed before the column exists, every submission returns a generic 503 and nothing is stored; apply the migration and intake recovers on the next request.
+Do not run migrations 008–012 again just because their files are present. Production table presence is not proof that a migration can be safely replayed, and this runbook does not authorize a production schema change.
+
+### Rollback and recovery
+
+If migration 012 fails inside its transaction, PostgreSQL rolls the entire change back. Do not restore the old broad default grants as a rollback. If the application reports a privilege error after a successful rehearsal, stop the affected feature, inspect the exact role/table privilege matrix, and obtain owner approval before any corrective production SQL. Preserve existing report and evidence data.
 
 ## 4. End-to-end acceptance (synthetic data only)
 

@@ -24,7 +24,8 @@ test("migrations remain ordered and the replay-protection migration follows 006"
   assert.equal(files[index - 1], "008_admin_session_revocation.sql");
   assert.equal(files[index + 1], "010_resend_email_outbox.sql");
   assert.equal(files[index + 2], "011_citizen_email_tokens.sql");
-  assert.equal(files.at(-1), "011_citizen_email_tokens.sql");
+  assert.equal(files[index + 3], "012_runtime_default_privilege_hardening.sql");
+  assert.equal(files.at(-1), "012_runtime_default_privilege_hardening.sql");
 });
 
 test("the submission key column and its unique index are idempotent and nullable", () => {
