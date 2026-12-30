@@ -81,7 +81,11 @@ test("dispatcher claims queued messages and records successful provider delivery
   const result = await dispatch();
   assert.deepEqual(result, { processed: 1, results: [{ id: message.id, status: "sent" }] });
   assert.ok(statements.some(x => x.query.includes("SET status='sending'") && x.query.includes("attempt_count=e.attempt_count+1")));
-  assert.ok(statements.some(x => x.query.includes("SET status='sent'") && x.query.includes("provider_message_id")));
+  const delivered = statements.find(x => x.query.includes("WITH delivered AS"));
+  assert.ok(delivered, "outbox success and citizen notification state update atomically");
+  assert.match(delivered.query, /UPDATE public\.citizen_notifications n SET email_status='sent'/);
+  assert.match(delivered.query, /email_attempts=LEAST\(20,delivered\.attempt_count\)/);
+  assert.match(delivered.query, /citizen-report-status:%/);
 });
 
 test("dispatcher retries transient failures and dead-letters terminal failures", async () => {
@@ -97,7 +101,11 @@ test("dispatcher retries transient failures and dead-letters terminal failures",
   });
   const retryResult = await retry();
   assert.equal(retryResult.results[0].status, "retry");
-  assert.ok(transientStatements.some(x => x.query.includes("SET status=?") && x.values.includes("failed")));
+  const failed = transientStatements.find(x => x.query.includes("WITH failed AS"));
+  assert.ok(failed, "outbox failure and citizen notification state update atomically");
+  assert.match(failed.query, /UPDATE public\.citizen_notifications n SET email_status='failed'/);
+  assert.match(failed.query, /email_attempts=LEAST\(20,failed\.attempt_count\)/);
+  assert.ok(failed.values.includes("resend_unavailable"));
 
   const terminalStatements = [];
   const dead = createResendDispatcher({
