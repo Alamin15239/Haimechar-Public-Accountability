@@ -48,7 +48,7 @@ The public API uses the least-privilege runtime database role. The private admin
 
 ## Submission status and privacy
 
-The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but the **public form and report API remain closed** until final live acceptance is complete. `REPORT_INTAKE_PUBLIC_FORM_ENABLED` remains unset/false until those checks pass. The browser keeps the form hidden, and `POST /api/reports` also rejects direct requests unless this same explicit launch flag is true. Server-side credentials may be preconfigured for readiness checks, but they do not open the report API or establish launch readiness.
+The report form is implemented in `index.html`, `intake-client.js`, `evidence-upload-client.js` and `script.js`, but the **public form, report API and evidence-upload endpoint remain closed** until final live acceptance is complete. `REPORT_INTAKE_PUBLIC_FORM_ENABLED` remains unset/false until those checks pass. The browser keeps the form hidden, `POST /api/reports` rejects direct requests unless this explicit launch flag is true, and `POST /api/evidence-upload` independently checks the same complete public-form configuration before touching the database or storage gateway. Server-side credentials may be preconfigured for readiness checks, but they do not open the report API or establish launch readiness.
 
 The browser asks `GET /api/config` and reveals the form only when the server answers `formExposed: true`, which requires the intake settings and the separate launch flag. With JavaScript disabled, a failed config request or a missing launch flag, the form stays hidden.
 
@@ -71,7 +71,7 @@ Evidence is stored in the private Cloudflare R2 bucket `haimechar-private-eviden
 
 `https://haimechar-evidence-gateway.haimechar.workers.dev`
 
-When `EVIDENCE_UPLOAD_ENABLED=true` and the server-side gateway settings are present, the report API can issue a 15-minute capability bound to the newly inserted report. Only the SHA-256 token hash is stored; the raw token is returned once. Each session permits at most three uploads.
+Only when `REPORT_INTAKE_PUBLIC_FORM_ENABLED=true`, the full public-intake configuration is valid, `EVIDENCE_UPLOAD_ENABLED=true`, and the server-side gateway settings are present can the report API issue a 15-minute capability bound to a newly inserted report. The upload endpoint rechecks the public-form gate and upload infrastructure on every request, so a closed form also blocks any still-valid capability. Only the SHA-256 token hash is stored; the raw token is returned once. Each session permits at most three uploads.
 
 The capability-protected server-side upload proxy:
 - Streams at most 10 MiB and validates file signatures.
