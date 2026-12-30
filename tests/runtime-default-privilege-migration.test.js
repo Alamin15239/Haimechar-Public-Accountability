@@ -10,6 +10,11 @@ const migration = fs.readFileSync(
   "utf8"
 );
 
+test("migration applies atomically", () => {
+  assert.match(migration, /^\s*--[\s\S]*?BEGIN;/);
+  assert.match(migration, /COMMIT;\s*$/);
+});
+
 test("new public tables and sequences no longer inherit broad application-role grants", () => {
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE haimechar_owner IN SCHEMA public\s+REVOKE ALL ON TABLES FROM haimechar_runtime, haimechar_admin;/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE haimechar_owner IN SCHEMA public\s+REVOKE ALL ON SEQUENCES FROM haimechar_runtime, haimechar_admin;/);
