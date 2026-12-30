@@ -2,7 +2,26 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const Module = require("node:module");
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === "./_lib/email-outbox"
+      && /[\\/]admin[\\/]api[\\/]email-dispatch\\.js$/.test(parent?.filename || "")) {
+    return {
+      createResendDispatcher: () => async () => {
+        if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
+          const error = new Error("Email dispatch is not configured");
+          error.code = "email_not_configured";
+          throw error;
+        }
+        return { sent: 0, failed: 0 };
+      }
+    };
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
 const emailDispatch = require("./email-dispatch");
+Module._load = originalLoad;
 
 function response() {
   return {
@@ -80,6 +99,21 @@ test("dispatcher requires a configured private database after valid cron authent
   });
 });
 
+
+test("dispatcher accepts isolated provider configuration without sending a real email", async () => {
+  const secret = "isolated-email-cron-secret-".padEnd(48, "x");
+  await withEnv({
+    EMAIL_CRON_SECRET: secret,
+    ADMIN_DATABASE_URL: "postgresql://isolated.invalid/test",
+    RESEND_API_KEY: "re_test_synthetic_only",
+    EMAIL_FROM: "Haimchar Test <test@example.invalid>"
+  }, async () => {
+    const res = response();
+    await emailDispatch({ method: "GET", headers: { authorization: "Bearer " + secret } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, { sent: 0, failed: 0 });
+  });
+});
 
 test("dispatcher fails closed with a sanitized error when Resend is not configured", async () => {
   const secret = "c".repeat(48);
