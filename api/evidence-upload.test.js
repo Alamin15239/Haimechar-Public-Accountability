@@ -104,12 +104,25 @@ function makeHarness(options = {}) {
       sha256Hex: "a".repeat(64), originalFilename: "synthetic.pdf"
     }),
     isEvidenceUploadEnabled: () => true,
+    publicFormEnabled: () => options.publicFormEnabled !== false,
     scanWithBouncer: options.scan || (async () => "clean"),
     fetch: gatewayFetch,
     logger: { error: (...args) => logs.push(args) }
   });
   return { handler, sql, calls, logs, released: () => released };
 }
+
+test("evidence upload fails closed while the public report form is disabled", async () => {
+  const h = makeHarness({ publicFormEnabled: false });
+  const res = makeResponse();
+  await h.handler(makeRequest(), res);
+
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(res.body, { error: "Evidence upload is not configured" });
+  assert.equal(h.sql.calls.length, 0);
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.released(), 0);
+});
 
 test("clean evidence is quarantined, recorded, scanned, promoted, committed, then quarantine is deleted", async () => {
   const h = makeHarness();

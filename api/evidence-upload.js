@@ -2,6 +2,7 @@ const { reserveUploadSlot, releaseUploadSlot } = require("./_lib/upload-sessions
 const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
 const { readLimitedBody } = require("./_lib/read-limited-body");
 const { isEvidenceUploadEnabled } = require("./_lib/evidence-upload-config");
+const { publicFormEnabled } = require("./_lib/intake-config");
 const { scanWithBouncer } = require("./_lib/bouncer-scanner");
 
 const PUBLIC_ORIGIN = "https://haimechar-public-accountability.vercel.app";
@@ -15,12 +16,15 @@ function createEvidenceUploadHandler(dependencies = {}) {
   const inspectEvidenceImpl = dependencies.inspectEvidence || inspectEvidence;
   const readLimitedBodyImpl = dependencies.readLimitedBody || readLimitedBody;
   const isEvidenceUploadEnabledImpl = dependencies.isEvidenceUploadEnabled || isEvidenceUploadEnabled;
+  const publicFormEnabledImpl = dependencies.publicFormEnabled || publicFormEnabled;
   const scanWithBouncerImpl = dependencies.scanWithBouncer || scanWithBouncer;
   const fetchImpl = dependencies.fetch || fetch;
   const logger = dependencies.logger || console;
 
   function gatewayConfig() {
-    return isEvidenceUploadEnabledImpl(env);
+    // Evidence uploads must remain closed unless the owner has explicitly enabled
+    // the public report form and every public-intake dependency is configured.
+    return publicFormEnabledImpl(env) && isEvidenceUploadEnabledImpl(env);
   }
 
   function bearerToken(req) {
