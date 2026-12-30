@@ -10,6 +10,8 @@ on:
   pull_request:
     paths:
       - "cloudflare/email-dispatch-cron/**"
+      - "admin/api/email-dispatch.js"
+      - "admin/api/email-dispatch.test.js"
       - ".github/workflows/email-dispatch-cron-tests.yml"
 
 permissions:
