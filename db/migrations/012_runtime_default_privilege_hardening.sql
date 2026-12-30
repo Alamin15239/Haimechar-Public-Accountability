@@ -65,4 +65,9 @@ GRANT SELECT, INSERT, UPDATE
 GRANT SELECT, INSERT, UPDATE
   ON TABLE public.email_outbox TO haimechar_admin;
 
+-- This sequence belongs to the admin-only login throttle table. It previously
+-- inherited the runtime role's default USAGE/SELECT sequence grants.
+REVOKE ALL PRIVILEGES ON SEQUENCE public.admin_login_attempts_id_seq
+  FROM haimechar_runtime;
+
 COMMIT;
