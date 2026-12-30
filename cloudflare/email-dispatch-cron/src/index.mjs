@@ -16,11 +16,18 @@ export async function invokeEmailDispatcher(env, fetchImpl = globalThis.fetch) {
   if (typeof env?.CRON_SECRET !== "string" || env.CRON_SECRET.length < 32) {
     throw new Error("CRON_SECRET is not configured");
   }
+  if (typeof env?.VERCEL_PROTECTION_BYPASS !== "string" || env.VERCEL_PROTECTION_BYPASS.length < 16) {
+    throw new Error("VERCEL_PROTECTION_BYPASS is not configured");
+  }
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable");
   const url = dispatcherUrl(env.ADMIN_ORIGIN);
   const response = await fetchImpl(url.toString(), {
     method: "GET",
-    headers: { Authorization: "Bearer " + env.CRON_SECRET, Accept: "application/json" },
+    headers: {
+      Authorization: "Bearer " + env.CRON_SECRET,
+      "x-vercel-protection-bypass": env.VERCEL_PROTECTION_BYPASS,
+      Accept: "application/json"
+    },
     cache: "no-store",
     redirect: "manual",
     signal: AbortSignal.timeout(20000)
