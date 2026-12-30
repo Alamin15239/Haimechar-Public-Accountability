@@ -16,7 +16,7 @@ function response(){
 }
 function loadRouter(calls){
  const modules={};
- for(const name of routeNames)modules["../citizen-handlers/"+name]=async(req,res)=>{calls.push(name);return res.status(202).json({handled:name});};
+ for(const name of routeNames)modules["../_lib/citizen-handlers/"+name]=async(req,res)=>{calls.push(name);return res.status(202).json({handled:name});};
  const module={exports:{}};
  vm.runInNewContext(source,{
   require(name){if(Object.prototype.hasOwnProperty.call(modules,name))return modules[name];throw new Error("Unexpected require: "+name);},
