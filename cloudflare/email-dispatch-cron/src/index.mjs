@@ -1,3 +1,5 @@
+export const WORKER_REQUEST_TIMEOUT_MS = 12000;
+
 export function dispatcherUrl(adminOrigin) {
   if (typeof adminOrigin !== "string" || !adminOrigin.trim()) {
     throw new Error("ADMIN_ORIGIN is not configured");
@@ -30,7 +32,7 @@ export async function invokeEmailDispatcher(env, fetchImpl = globalThis.fetch) {
     },
     cache: "no-store",
     redirect: "manual",
-    signal: AbortSignal.timeout(20000)
+    signal: AbortSignal.timeout(WORKER_REQUEST_TIMEOUT_MS)
   });
   if (!response || response.status !== 200) {
     const status = Number.isInteger(response?.status) ? response.status : 0;
