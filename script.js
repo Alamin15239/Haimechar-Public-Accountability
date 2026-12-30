@@ -105,7 +105,7 @@
   /* ------------------------------------------------------------------ *
    * Public report intake
    *
-   * The static page shows the "not open yet" status card. The form is only
+   * The static page shows the "currently closed" status card. The form is only
    * revealed when the server confirms that the public form has been launched,
    * so a missing, slow or failing config response always fails closed.
    * ------------------------------------------------------------------ */
@@ -156,7 +156,7 @@
     function revealForm() {
       statusCard.classList.add("hidden");
       form.classList.remove("hidden");
-      // Launch copy replaces the static "not open yet" wording in both languages.
+      // Launch copy replaces the static "currently closed" wording in both languages.
       const notice = document.getElementById("notice-bar-text");
       const cta = document.getElementById("nav-cta");
       const updateLaunchCopy = () => {
@@ -517,7 +517,7 @@
         if (response.ok) config = await response.json();
       } catch (_) {}
       if (!config || config.formExposed !== true || typeof config.turnstileSiteKey !== "string" || !config.turnstileSiteKey) {
-        // Keep the truthful static "not open yet" card: the form is hidden unless
+        // Keep the truthful static "currently closed" card: the form is hidden unless
         // the server explicitly confirms that it has been launched.
         return;
       }
