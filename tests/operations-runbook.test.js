@@ -52,6 +52,20 @@ test("migration 012 rehearsal requires production-equivalent role and object own
   assert.match(runbook, /copy production data into non-production/i);
 });
 
+test("both Vercel projects stay within the function limit and the runbook counts match", () => {
+  const countFunctions = (dir) => fs.readdirSync(path.join(__dirname, "..", dir), { recursive: true })
+    .filter((f) => typeof f === "string" && f.endsWith(".js") && !f.endsWith(".test.js")
+      && !f.split(path.sep).includes("_lib")).length;
+  const publicCount = countFunctions("api");
+  const adminCount = countFunctions(path.join("admin", "api"));
+  assert.ok(publicCount <= 12, "public project exceeds the Vercel Hobby function limit");
+  assert.ok(adminCount <= 12, "admin project exceeds the Vercel Hobby function limit");
+  assert.ok(runbook.includes(`haimechar-public-accountability\` (Vercel, ${publicCount} functions)`),
+    "runbook public function count is stale");
+  assert.ok(runbook.includes(`haimechar-private-admin\` (Vercel, ${adminCount} functions`),
+    "runbook admin function count is stale");
+});
+
 test("runbook forbids the actions the project constraints prohibit", () => {
   assert.match(runbook, /Never publish a report because a scanner/);
   assert.match(runbook, /Never change Cloudflare DNS/);

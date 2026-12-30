@@ -6,7 +6,7 @@ checked in the Vercel dashboard without being copied anywhere.
 
 ## 1. Daily posture
 
-- Public site and API: `haimechar-public-accountability` (Vercel, 6 functions).
+- Public site and API: `haimechar-public-accountability` (Vercel, 7 functions).
 - Private admin: `haimechar-private-admin` (Vercel, 12 functions — at the Hobby limit; do not add functions).
 - Database: Neon PostgreSQL (`haimechar-accountability-db`), roles `haimechar_runtime` (public API) and `haimechar_admin` (admin API).
 - Evidence storage: private Cloudflare R2 bucket through the authenticated Worker gateway.
