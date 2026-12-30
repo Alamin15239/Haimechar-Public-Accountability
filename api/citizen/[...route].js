@@ -1,15 +1,15 @@
 "use strict";
 
 const handlers = Object.freeze({
-  "delete-report": require("../citizen-handlers/delete-report"),
-  "forgot-password": require("../citizen-handlers/forgot-password"),
-  login: require("../citizen-handlers/login"),
-  logout: require("../citizen-handlers/logout"),
-  notifications: require("../citizen-handlers/notifications"),
-  register: require("../citizen-handlers/register"),
-  reports: require("../citizen-handlers/reports"),
-  "reset-password": require("../citizen-handlers/reset-password"),
-  session: require("../citizen-handlers/session")
+  "delete-report": require("../_lib/citizen-handlers/delete-report"),
+  "forgot-password": require("../_lib/citizen-handlers/forgot-password"),
+  login: require("../_lib/citizen-handlers/login"),
+  logout: require("../_lib/citizen-handlers/logout"),
+  notifications: require("../_lib/citizen-handlers/notifications"),
+  register: require("../_lib/citizen-handlers/register"),
+  reports: require("../_lib/citizen-handlers/reports"),
+  "reset-password": require("../_lib/citizen-handlers/reset-password"),
+  session: require("../_lib/citizen-handlers/session")
 });
 
 module.exports = async function citizenApiRouter(req, res) {
