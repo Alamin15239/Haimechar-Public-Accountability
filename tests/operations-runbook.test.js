@@ -44,6 +44,14 @@ test("runbook references real files, the newest migration and the real workflows
   assert.match(runbook, /Rollback and recovery/);
 });
 
+test("migration 012 rehearsal requires production-equivalent role and object ownership", () => {
+  assert.match(runbook, /fresh isolated non-production branch/);
+  assert.match(runbook, /haimechar_owner/);
+  assert.match(runbook, /CREATEROLE.*CREATEDB.*BYPASSRLS/);
+  assert.match(runbook, /Do not apply migration 012 to either branch/);
+  assert.match(runbook, /do not copy production data into non-production/i);
+});
+
 test("runbook forbids the actions the project constraints prohibit", () => {
   assert.match(runbook, /Never publish a report because a scanner/);
   assert.match(runbook, /Never change Cloudflare DNS/);
