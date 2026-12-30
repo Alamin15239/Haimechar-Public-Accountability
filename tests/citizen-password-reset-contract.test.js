@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 
-const source=fs.readFileSync(path.join(__dirname,"../api/citizen-handlers/reset-password.js"),"utf8");
+const source=fs.readFileSync(path.join(__dirname,"../api/_lib/citizen-handlers/reset-password.js"),"utf8");
 const recoveryBranch=source.slice(source.indexOf("}else{"));
 
 test("recovery-code password reset invalidates outstanding email reset links",()=>{
