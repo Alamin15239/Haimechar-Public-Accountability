@@ -18,6 +18,7 @@ test("migration applies atomically", () => {
 test("new public tables and sequences no longer inherit broad application-role grants", () => {
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE haimechar_owner IN SCHEMA public\s+REVOKE ALL ON TABLES FROM haimechar_runtime, haimechar_admin;/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE haimechar_owner IN SCHEMA public\s+REVOKE ALL ON SEQUENCES FROM haimechar_runtime, haimechar_admin;/);
+  assert.match(migration, /REVOKE ALL PRIVILEGES ON SEQUENCE public\.admin_login_attempts_id_seq\s+FROM haimechar_runtime;/);
   assert.doesNotMatch(migration, /GRANT\s+ALL\s+PRIVILEGES?\s+ON\s+(?:TABLES|SEQUENCES)/i);
 });
 
