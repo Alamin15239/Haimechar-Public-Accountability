@@ -6,7 +6,8 @@ This standalone Cloudflare Worker replaces the unsupported five-minute Vercel Ho
 
 - Runs every five minutes using a Cloudflare Cron Trigger.
 - Sends one GET request to /api/email-dispatch on the exact HTTPS ADMIN_ORIGIN.
-- Sends Authorization: Bearer CRON_SECRET; the value must match the private admin Vercel project's CRON_SECRET.
+- Sends the existing CRON_SECRET as a bearer token.
+- Sends the Vercel Protection Bypass for Automation token in x-vercel-protection-bypass so the request can pass the private project's SSO deployment-protection gate without disabling that gate.
 - Refuses origins with non-HTTPS schemes, credentials, paths, query strings, or fragments.
 - Does not follow redirects, cache responses, read response bodies, or log secrets or response content.
 - Treats any response other than HTTP 200 as a failed scheduled invocation.
@@ -19,12 +20,15 @@ Run these commands from this directory after isolated email acceptance is comple
 ```sh
 npx wrangler secret put ADMIN_ORIGIN
 npx wrangler secret put CRON_SECRET
+npx wrangler secret put VERCEL_PROTECTION_BYPASS
 npx wrangler deploy
 ```
 
 For ADMIN_ORIGIN, enter the exact HTTPS origin configured as ADMIN_ORIGIN in the private admin Vercel project (for example, https://<private-admin-host>, without a path).
 
-For CRON_SECRET, enter the same random value configured as the private admin Vercel project's CRON_SECRET. If rotating it, update both services together. Never commit either value or paste it into source control.
+For CRON_SECRET, enter the same random value configured as the private admin Vercel project's CRON_SECRET. If rotating it, update both services together.
+
+For VERCEL_PROTECTION_BYPASS, create or use a Vercel Protection Bypass for Automation token for the private admin project, then store it only as this Cloudflare Worker secret. Keep Vercel team SSO protection enabled. Never commit or paste any of these values into source control.
 
 The Worker requires no Neon, Resend, R2, or Bouncer credentials. Keep ADMIN_DATABASE_URL and RESEND_API_KEY only in the private admin Vercel project.
 
