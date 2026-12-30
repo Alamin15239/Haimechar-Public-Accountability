@@ -36,7 +36,7 @@ const auth=(overrides={})=>({
 const request=(method,body={},origin="https://haimechar.example")=>({method,body,headers:{origin}});
 
 test("forgot-password rejects non-POST requests with safe headers",async()=>{
- const handler=loadHandler("api/citizen-handlers/forgot-password.js",{
+ const handler=loadHandler("api/_lib/citizen-handlers/forgot-password.js",{
   "../_lib/citizen-auth":auth(),
   "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
  });
@@ -48,7 +48,7 @@ test("forgot-password rejects non-POST requests with safe headers",async()=>{
 
 test("forgot-password rejects an untrusted origin before database access",async()=>{
  let dbCalls=0;
- const handler=loadHandler("api/citizen-handlers/forgot-password.js",{
+ const handler=loadHandler("api/_lib/citizen-handlers/forgot-password.js",{
   "../_lib/citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];}}),
   "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
  });
@@ -57,7 +57,7 @@ test("forgot-password rejects an untrusted origin before database access",async(
 });
 
 test("forgot-password returns the same generic response for malformed addresses",async()=>{
- const handler=loadHandler("api/citizen-handlers/forgot-password.js",{
+ const handler=loadHandler("api/_lib/citizen-handlers/forgot-password.js",{
   "../_lib/citizen-auth":auth(),
   "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true}),rateLimit:async()=>true}
  });
@@ -69,7 +69,7 @@ test("forgot-password returns the same generic response for malformed addresses"
 
 test("reset-password rejects weak passwords and malformed tokens before database access",async()=>{
  let dbCalls=0;
- const handler=loadHandler("api/citizen-handlers/reset-password.js",{
+ const handler=loadHandler("api/_lib/citizen-handlers/reset-password.js",{
   "../_lib/citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];}}),
   "crypto":require("node:crypto")
  },{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:"x".repeat(40)});
@@ -82,7 +82,7 @@ test("reset-password rejects weak passwords and malformed tokens before database
 test("reset-password consumes a well-formed token through the handler and clears the session cookie",async()=>{
  let queryCount=0;
  const sql=async()=>{queryCount++;return queryCount===1?[{attempts:1}]:[];};
- const handler=loadHandler("api/citizen-handlers/reset-password.js",{
+ const handler=loadHandler("api/_lib/citizen-handlers/reset-password.js",{
   "../_lib/citizen-auth":auth({neon:()=>sql}),
   "crypto":require("node:crypto")
  },{DATABASE_URL:"postgres://isolated.invalid/db",CITIZEN_AUTH_SECRET:"x".repeat(40)});
@@ -95,7 +95,7 @@ test("reset-password consumes a well-formed token through the handler and clears
 
 test("session endpoint rejects state-changing requests from untrusted origins",async()=>{
  let dbCalls=0;
- const handler=loadHandler("api/citizen-handlers/session.js",{
+ const handler=loadHandler("api/_lib/citizen-handlers/session.js",{
   "../_lib/citizen-auth":auth({neon:()=>{dbCalls++;return async()=>[];},requireCitizen:async()=>({id:"citizen-1"})}),
   "../_lib/citizen-email":{issueAndQueue:async()=>({queued:true})}
  });
