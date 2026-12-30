@@ -3,7 +3,11 @@ name: Citizen HTTP handler tests
 on:
   push:
     branches:
+      - main
       - fix/citizen-reset-link-browser-flow
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 permissions:
   contents: read
