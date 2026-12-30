@@ -44,7 +44,34 @@ Migration 007 was applied to production on 2026-12-29 after its disposable-branc
 
 **Security finding — default privileges:** the production catalog inspection found that the haimechar_owner default privileges grant haimechar_runtime SELECT/INSERT/UPDATE/DELETE on future public tables and grant haimechar_admin SELECT on future public tables. Those defaults also resulted in grants beyond the intended migration 009 matrix on citizen tables. Migration 012_runtime_default_privilege_hardening.sql removes those defaults and resets the citizen/admin table grants to the explicit least-privilege matrix.
 
-Migration 012 is a corrective schema change, not yet accepted for production. First rehearse the complete schema on the empty non-production Neon project using synthetic data only; do not clone production citizen data into the test environment. Confirm the default ACLs are empty for the two application roles, then verify each table's grants, RLS policies, functions and the citizen/email tests. Only after a separate owner approval may migration 012 be applied to production.
+Migration 012 is a corrective schema change, not yet accepted for production. The existing non-production branches are not valid rehearsal targets: one contains only the citizen/email tables, while the migration-007 rehearsal branch contains the core tables but has the application tables owned by the runtime role and lacks the `haimechar_owner` role. Do not apply migration 012 to either branch or copy production data into non-production.
+
+Provision a fresh isolated non-production branch from an empty non-production database. Seed migrations 001–011 using synthetic schema/data only, with the application tables and sequences created by `haimechar_owner`. Before applying migration 012, run these read-only preflight checks as the database owner:
+
+```sql
+-- The owner and application roles must exist with production-equivalent attributes.
+SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolcanlogin
+FROM pg_roles
+WHERE rolname IN ('haimechar_owner','haimechar_runtime','haimechar_admin')
+ORDER BY rolname;
+
+-- Every application table and sequence must be owned by haimechar_owner.
+SELECT c.relname, pg_get_userbyid(c.relowner) AS owner_name, c.relkind
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind IN ('r','S')
+ORDER BY c.relkind, c.relname;
+
+-- Inspect defaults attached specifically to the intended owner role.
+SELECT defaclrole::regrole AS owner_role,
+       defaclnamespace::regnamespace AS schema_name,
+       defaclobjtype, defaclacl
+FROM pg_default_acl
+WHERE defaclrole = 'haimechar_owner'::regrole
+  AND defaclnamespace = 'public'::regnamespace;
+```
+
+Expected role posture: `haimechar_owner` is non-superuser and owns the schema objects; `haimechar_runtime` and `haimechar_admin` are non-superusers with `CREATEROLE`, `CREATEDB`, and `BYPASSRLS` disabled. Runtime/admin must not be members of a role that grants those elevated attributes. Stop if any owner is missing, object ownership differs, or role flags do not match. After the preflight passes, apply migration 012 on that isolated branch and verify default ACLs, table/sequence grants, RLS policies, functions and citizen/email tests. Only after a separate owner approval may migration 012 be applied to production.
 
 Do not run migrations 008–012 again just because their files are present. Production table presence is not proof that a migration can be safely replayed, and this runbook does not authorize a production schema change.
 
