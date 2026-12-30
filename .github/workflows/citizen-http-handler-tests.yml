@@ -27,4 +27,5 @@ jobs:
             tests/citizen-password-reset-contract.test.js \
             tests/citizen-email-fragment-security.test.js \
             tests/citizen-email-queue-contract.test.js \
-            admin/api/_lib/email-outbox.test.js
+            admin/api/_lib/email-outbox.test.js \\
+            admin/api/email-dispatch.test.js
