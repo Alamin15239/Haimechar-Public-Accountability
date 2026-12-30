@@ -18,7 +18,7 @@ test("rejects non-HTTPS, path, query, fragment, and credential-bearing origins",
   ]) assert.throws(() => dispatcherUrl(value), /ADMIN_ORIGIN/);
 });
 
-test("fails closed when cron or Vercel protection credentials are missing or too short", async () => {
+test("fails closed when EMAIL_CRON_SECRET or Vercel protection credentials are missing or too short", async () => {
   const base = { ADMIN_ORIGIN: "https://admin.example.test" };
   await assert.rejects(invokeEmailDispatcher(base, async () => {
     throw new Error("network must not be called");
