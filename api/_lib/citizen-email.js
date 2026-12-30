@@ -12,6 +12,12 @@ function appOrigin(env = process.env) {
 }
 
 async function issueAndQueue(sql, citizen, purpose, env = process.env) {
+  if (purpose !== "verify_email" && purpose !== "reset_password") {
+    throw new TypeError("Unsupported citizen email token purpose");
+  }
+  // Validate the destination before issuing a one-time token so bad deployment
+  // configuration cannot leave an active token that was never queued for delivery.
+  const origin = appOrigin(env);
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashSecret(token);
   const rows = await sql`SELECT public.issue_citizen_email_token(
@@ -23,7 +29,7 @@ async function issueAndQueue(sql, citizen, purpose, env = process.env) {
   const verification = purpose === "verify_email";
   const type = verification ? "citizen_verification" : "citizen_password_reset";
   const keyPrefix = verification ? "citizen-verify:" : "citizen-reset:";
-  const link = appOrigin(env) + "/account.html#" + (verification ? "verify=" : "reset=") + encodeURIComponent(token);
+  const link = origin + "/account.html#" + (verification ? "verify=" : "reset=") + encodeURIComponent(token);
   const subject = verification ? "Verify your Haimechar email" : "Reset your Haimechar password";
   const text = verification
     ? "A request was made to verify this email address for a Haimechar citizen account.\n\nOpen this link to verify your email address (valid for 24 hours):\n" + link + "\n\nIf you did not create this account, you can ignore this message."
