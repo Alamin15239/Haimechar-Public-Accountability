@@ -128,6 +128,9 @@ async function processEmailFragment(){
 }
 $("#verify-email").addEventListener("click",async()=>{const button=$("#verify-email");button.disabled=true;setStatus("#verification-status","");try{const result=await api("/api/citizen/session",{method:"POST",body:"{}"});setStatus("#verification-status",result.message);if(result.verified)button.hidden=true;}catch(error){setStatus("#verification-status",error.message);}finally{button.disabled=false;}});
 async function checkSession(){
+ // A password-reset link is a one-time recovery flow. Keep its form visible
+ // even when this browser still has an authenticated session cookie.
+ if(window.emailResetToken){showAuth();return;}
  try{const result=await api("/api/citizen/session");if(result.authenticated)showDashboard(result.citizen);else showAuth();}
  catch{showAuth();}
 }

@@ -1,0 +1,34 @@
+name: Citizen HTTP handler tests
+# Covers route-handler contracts, citizen session lifecycle, and private email dispatch.
+on:
+  push:
+    branches:
+      - fix/citizen-reset-link-browser-flow
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  citizen-handler-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run isolated citizen and email handler tests
+        run: |
+          node --test \
+            tests/citizen-http-handlers.test.js \
+            tests/citizen-session-lifecycle.test.js \
+            tests/citizen-account-reset-flow.test.js \
+            tests/citizen-password-reset-contract.test.js \
+            tests/citizen-email-fragment-security.test.js \
+            tests/citizen-email-queue-contract.test.js \
+            admin/api/_lib/email-outbox.test.js \
+            admin/api/email-dispatch.test.js \
+            tests/admin-auth-session.test.js \
+            tests/admin-session-revocation.test.js \
+            tests/admin-review-workflow.test.js

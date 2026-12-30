@@ -81,7 +81,11 @@ test("dispatcher claims queued messages and records successful provider delivery
   const result = await dispatch();
   assert.deepEqual(result, { processed: 1, results: [{ id: message.id, status: "sent" }] });
   assert.ok(statements.some(x => x.query.includes("SET status='sending'") && x.query.includes("attempt_count=e.attempt_count+1")));
-  assert.ok(statements.some(x => x.query.includes("SET status='sent'") && x.query.includes("provider_message_id")));
+  const delivered = statements.find(x => x.query.includes("WITH delivered AS"));
+  assert.ok(delivered, "outbox success and citizen notification state update atomically");
+  assert.match(delivered.query, /UPDATE public\.citizen_notifications n SET email_status='sent'/);
+  assert.match(delivered.query, /email_attempts=LEAST\(20,delivered\.attempt_count\)/);
+  assert.match(delivered.query, /citizen-report-status:%/);
 });
 
 test("dispatcher retries transient failures and dead-letters terminal failures", async () => {
@@ -97,7 +101,11 @@ test("dispatcher retries transient failures and dead-letters terminal failures",
   });
   const retryResult = await retry();
   assert.equal(retryResult.results[0].status, "retry");
-  assert.ok(transientStatements.some(x => x.query.includes("SET status=?") && x.values.includes("failed")));
+  const failed = transientStatements.find(x => x.query.includes("WITH failed AS"));
+  assert.ok(failed, "outbox failure and citizen notification state update atomically");
+  assert.match(failed.query, /UPDATE public\.citizen_notifications n SET email_status='failed'/);
+  assert.match(failed.query, /email_attempts=LEAST\(20,failed\.attempt_count\)/);
+  assert.ok(failed.values.includes("resend_unavailable"));
 
   const terminalStatements = [];
   const dead = createResendDispatcher({
@@ -108,4 +116,83 @@ test("dispatcher retries transient failures and dead-letters terminal failures",
   const deadResult = await dead();
   assert.equal(deadResult.results[0].status, "dead");
   assert.ok(terminalStatements.some(x => x.query.includes("SET status=?") && x.values.includes("dead")));
+});
+
+
+test("classifies provider server errors as retryable and client rejections as terminal", async () => {
+  const { createResendSender } = require("./email-outbox");
+  for (const [status, retryable, code] of [
+    [500, true, "resend_unavailable"],
+    [503, true, "resend_unavailable"],
+    [400, false, "resend_rejected"],
+    [401, false, "resend_rejected"]
+  ]) {
+    const send = createResendSender({ env, fetchImpl: async () => ({
+      ok: false, status, json: async () => ({ message: "provider response" })
+    }) });
+    await assert.rejects(send({ id: "mail-1234567890123456", recipient: "a@example.com",
+      subject: "x", text_body: "y" }),
+      error => error.code === code && error.retryable === retryable);
+  }
+});
+
+test("rejects successful provider responses without a message id", async () => {
+  const send = createResendSender({ env, fetchImpl: async () => ({
+    ok: true, status: 200, json: async () => ({})
+  }) });
+  await assert.rejects(send({ id: "mail-1234567890123456", recipient: "a@example.com",
+    subject: "x", text_body: "y" }),
+    error => error.code === "resend_rejected" && error.retryable === false);
+});
+
+test("passes reply-to and omits empty HTML from provider payload", async () => {
+  let request;
+  const send = createResendSender({
+    env: { ...env, EMAIL_REPLY_TO: "support@example.org" },
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return { ok: true, status: 200, json: async () => ({ id: "re_msg_reply" }) };
+    }
+  });
+  await send({ id: "mail-1234567890123456", recipient: "a@example.com",
+    subject: "x", text_body: "y", html_body: null });
+  const payload = JSON.parse(request.options.body);
+  assert.equal(payload.reply_to, "support@example.org");
+  assert.equal(Object.hasOwn(payload, "html"), false);
+  assert.equal(typeof request.options.signal?.aborted, "boolean");
+});
+
+test("dispatcher clamps oversized batches and recovers stale sending rows", async () => {
+  const { createResendDispatcher } = require("./email-outbox");
+  const statements = [];
+  const dispatch = createResendDispatcher({
+    env: { ...env, ADMIN_DATABASE_URL: "postgres://test" },
+    neonImpl: dispatcherSql([], statements),
+    sendEmail: async () => { throw new Error("no messages expected"); },
+    batchSize: 100
+  });
+  const result = await dispatch();
+  assert.deepEqual(result, { processed: 0, results: [] });
+  const recovery = statements.find(x => x.query.includes("dispatch_timeout"));
+  assert.ok(recovery);
+  assert.ok(recovery.query.includes("interval '10 minutes'"));
+  const claim = statements.find(x => x.query.includes("RETURNING e.id,e.recipient"));
+  assert.ok(claim);
+  assert.equal(claim.values.at(-1), 25);
+});
+
+test("dispatcher dead-letters a message after its eighth failed attempt", async () => {
+  const { createResendDispatcher } = require("./email-outbox");
+  const statements = [];
+  const message = { id: "123e4567-e89b-12d3-a456-426614174008", recipient: "citizen@example.com",
+    message_type: "report_status", subject: "Update", text_body: "Your report changed.", html_body: null,
+    attempt_count: 8 };
+  const dispatch = createResendDispatcher({
+    env: { ...env, ADMIN_DATABASE_URL: "postgres://test" },
+    neonImpl: dispatcherSql([message], statements),
+    sendEmail: async () => { throw Object.assign(new Error("temporary"), { code: "resend_unavailable", retryable: true }); }
+  });
+  const result = await dispatch();
+  assert.equal(result.results[0].status, "dead");
+  assert.ok(statements.some(x => x.query.includes("SET status=?") && x.values.includes("dead")));
 });
