@@ -120,11 +120,28 @@ test("an unknown finding returns 404 and a database failure returns a generic 50
   assert.deepEqual(failure.body, { error: "The review outcome could not be saved" });
 });
 
+test("GET returns the newest run and its findings without recording a disposition", async () => {
+  const run = { id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", status: "completed" };
+  const finding = { id: FINDING, run_id: run.id, finding_type: "missing_location" };
+  const { handler, calls } = verificationHarness({
+    sql: (query) => query.includes("report_verification_runs") && !query.includes("report_verification_findings")
+      ? [run]
+      : [finding]
+  });
+  const get = await handler({ method: "GET", query: { reportId: REPORT }, body: { findingId: FINDING, outcome: "dismissed" } }, context());
+  assert.equal(get.statusCode, 200);
+  assert.deepEqual(get.body, { runs: [run], findings: [finding] });
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(({ query }) => !query.includes("UPDATE")), "GET must not write");
+});
+
 test("GET never records a disposition and non-GET/POST methods are refused", async () => {
   const { handler, calls } = verificationHarness({ sql: () => { throw new Error("no"); } });
   const get = await handler({ method: "GET", query: { reportId: REPORT }, body: { findingId: FINDING, outcome: "dismissed" } }, context());
-  assert.notEqual(get.statusCode, 200);
-  assert.equal(calls.length, 0);
+  assert.equal(get.statusCode, 503);
+  assert.deepEqual(get.body, { error: "Verification results are temporarily unavailable" });
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(calls[0].query, /UPDATE/);
   const put = await handler({ method: "PUT", body: { findingId: FINDING, outcome: "dismissed" } }, context());
   assert.equal(put.statusCode, 405);
   assert.equal(put.headers.Allow, "GET, POST");

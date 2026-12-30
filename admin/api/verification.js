@@ -204,7 +204,7 @@ async function reviewFinding(req, res, actor, deps) {
   }
 }
 
-async function readFindings(req, res) {
+async function readFindings(req, res, deps) {
   const reportId = String(req.query?.reportId || "");
   if (!UUID.test(reportId)) return res.status(400).json({ error: "A valid report reference is required" });
   try {
