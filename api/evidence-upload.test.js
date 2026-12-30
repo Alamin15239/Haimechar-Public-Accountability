@@ -15,7 +15,12 @@ const ENV = {
   DATABASE_URL: "postgres://runtime:secret@example.test/db",
   R2_UPLOAD_GATEWAY_URL: "https://gateway.example.test",
   R2_UPLOAD_GATEWAY_SECRET: "g".repeat(48),
-  BOUNCER_API_KEY: "bnc_live_" + "k".repeat(32)
+  BOUNCER_API_KEY: "bnc_live_" + "k".repeat(32),
+  REPORT_INTAKE_ENABLED: "true",
+  REPORT_INTAKE_PUBLIC_FORM_ENABLED: "true",
+  TURNSTILE_SITE_KEY: "synthetic-site-key",
+  TURNSTILE_SECRET_KEY: "synthetic-secret-key",
+  RATE_LIMIT_HMAC_SECRET: "r".repeat(48)
 };
 
 function makeSql({ insertError, updateError } = {}) {
@@ -104,7 +109,6 @@ function makeHarness(options = {}) {
       sha256Hex: "a".repeat(64), originalFilename: "synthetic.pdf"
     }),
     isEvidenceUploadEnabled: () => true,
-    publicFormEnabled: () => options.publicFormEnabled !== false,
     scanWithBouncer: options.scan || (async () => "clean"),
     fetch: gatewayFetch,
     logger: { error: (...args) => logs.push(args) }
@@ -113,7 +117,15 @@ function makeHarness(options = {}) {
 }
 
 test("evidence upload fails closed while the public report form is disabled", async () => {
-  const h = makeHarness({ publicFormEnabled: false });
+  const h = makeHarness();
+  h.handler = createEvidenceUploadHandler({
+    env: { ...ENV, REPORT_INTAKE_PUBLIC_FORM_ENABLED: "false" },
+    neon: () => h.sql,
+    reserveUploadSlot: async () => { throw new Error("must not reserve a slot"); },
+    isEvidenceUploadEnabled: () => true,
+    fetch: async () => { throw new Error("must not contact storage"); },
+    logger: { error() {} }
+  });
   const res = makeResponse();
   await h.handler(makeRequest(), res);
 
