@@ -155,7 +155,7 @@ function updateHarness({ consent = true, rows = [{ report_id: REPORT }], approve
     const query = strings.join("?");
     calls.push({ query, values });
     if (query.includes("WITH previous AS")) return rows;
-    if (query.includes("SELECT public_approved_at IS NOT NULL")) return approved.map((a) => ({ approved: a }));
+    if (query.includes("SELECT public_approved_at IS NOT NULL")) return approved.map((a) => ({ approved: a, publication_consent: consent }));
     throw new Error("Unexpected SQL statement");
   };
   const handler = createReportUpdateHandler({
@@ -213,6 +213,81 @@ test("approval without the reviewer's confirmation is refused and nothing is wri
   const res = await h.handler({ method: "POST", body: reviewBody({ approvePublication: true }) }, context());
   assert.equal(res.statusCode, 400);
   assert.equal(h.calls.length, 0);
+});
+
+test("approval with unmet conditions returns the exact plain-language list of what is still needed", async () => {
+  const approve = { approvePublication: true, publicationChecks: true };
+  // AL's case: unverified + empty summary + status received, consent granted.
+  const al = updateHarness();
+  const alRes = await al.handler({ method: "POST", body: reviewBody({ ...approve, status: "received", verificationStatus: "unverified", publicSummary: "" }) }, context());
+  assert.equal(alRes.statusCode, 200);
+  assert.equal(alRes.body.publicApproved, false);
+  assert.deepEqual(alRes.body.publicationUnmet, [
+    "Verification status is not “verified” (currently “unverified”).",
+    "Public summary is missing or shorter than 20 characters (currently 0 characters).",
+    "Case status “received” cannot be published; use under_review, verification, referred or resolved."
+  ]);
+  assert.match(alRes.body.message, /^Saved, but nothing was published\. Still needed: /);
+  for (const item of alRes.body.publicationUnmet) assert.ok(alRes.body.message.includes(item));
+
+  const singles = [
+    [{ verificationStatus: "in_progress" }, ["Verification status is not “verified” (currently “in_progress”)."]],
+    [{ publicSummary: "too short" }, ["Public summary is missing or shorter than 20 characters (currently 9 characters)."]],
+    [{ status: "rejected" }, ["Case status “rejected” cannot be published; use under_review, verification, referred or resolved."]]
+  ];
+  for (const [overrides, expected] of singles) {
+    const h = updateHarness();
+    const res = await h.handler({ method: "POST", body: reviewBody({ ...approve, ...overrides }) }, context());
+    assert.deepEqual(res.body.publicationUnmet, expected, JSON.stringify(overrides));
+  }
+
+  const noConsent = updateHarness({ consent: false });
+  const noConsentRes = await noConsent.handler({ method: "POST", body: reviewBody(approve) }, context());
+  assert.deepEqual(noConsentRes.body.publicationUnmet, ["The reporter did not consent to publication."]);
+
+  // Summary over the maximum is truncated by the handler, not an unmet condition.
+  const long = updateHarness({ approved: [true] });
+  const longRes = await long.handler({ method: "POST", body: reviewBody({ ...approve, publicSummary: "x".repeat(2500) }) }, context());
+  assert.equal(longRes.body.publicApproved, true);
+  assert.deepEqual(longRes.body.publicationUnmet, []);
+});
+
+test("published and no-approval saves keep their messages with an empty unmet list", async () => {
+  const ok = updateHarness({ approved: [true] });
+  const okRes = await ok.handler({ method: "POST", body: reviewBody({ approvePublication: true, publicationChecks: true }) }, context());
+  assert.equal(okRes.body.message, "Saved. Explicitly approved for public display.");
+  assert.deepEqual(okRes.body.publicationUnmet, []);
+
+  const plain = updateHarness();
+  const plainRes = await plain.handler({ method: "POST", body: reviewBody() }, context());
+  assert.equal(plainRes.body.publicApproved, false);
+  assert.equal(plainRes.body.message, "Saved. Nothing was published.");
+  assert.deepEqual(plainRes.body.publicationUnmet, [], "no approval requested means no unmet list");
+});
+
+test("approval without confirmation lists the confirmation plus locally known unmet conditions", async () => {
+  const h = updateHarness();
+  const res = await h.handler({ method: "POST", body: reviewBody({ approvePublication: true, status: "received", verificationStatus: "unverified", publicSummary: "" }) }, context());
+  assert.equal(res.statusCode, 400);
+  assert.equal(h.calls.length, 0, "nothing is written");
+  assert.deepEqual(res.body.publicationUnmet, [
+    "Confirm that verification, privacy review and right-of-reply handling are complete.",
+    "Verification status is not “verified” (currently “unverified”).",
+    "Public summary is missing or shorter than 20 characters (currently 0 characters).",
+    "Case status “received” cannot be published; use under_review, verification, referred or resolved."
+  ]);
+  assert.match(res.body.message, /^Nothing was saved or published\. Still needed: /);
+});
+
+test("admin UI lists every publication condition and renders the unmet list accessibly", () => {
+  assert.match(adminUi, /Publication needs ALL of these in the same save/);
+  assert.match(adminUi, /reporter consent to publication, verification status “verified”, a public summary of at least 20 characters, and case status under_review, verification, referred or resolved/);
+  assert.match(adminUi, /saving again without this box ticked withdraws an earlier approval and unpublishes the case/);
+  assert.match(adminUi, /id="save-result" role="status" aria-live="polite"/);
+  assert.match(adminUi, /function showSaveResult\(result,fallback\)/);
+  assert.match(adminUi, /Saved, but nothing was published\. Still needed:/);
+  assert.match(adminUi, /unmet\.map\(item=>"<li>"\+safe\(item\)\+"<\/li>"\)/);
+  assert.match(adminUi, /error\.data=data/, "API errors keep the unmet list for display");
 });
 
 test("report update keeps its authentication, origin and validation guards", async () => {

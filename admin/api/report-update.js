@@ -8,6 +8,22 @@ const verifications = new Set(["unverified", "in_progress", "verified", "not_ver
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SUMMARY_MIN = 20;
 const SUMMARY_MAX = 2000;
+const PUBLISHABLE_STATUSES = new Set(["under_review", "verification", "referred", "resolved"]);
+
+// Plain-language list of the publication conditions that are not met, so the
+// admin UI can tell the reviewer exactly what is still needed instead of only
+// saying nothing was published. Feedback only: the publication decision itself
+// stays in the SQL CASE below. `consent` may be undefined when it is not known
+// yet (before the database read); unknown consent is not listed.
+function publicationUnmet({ consent, verification, summary, status, checksConfirmed = true }) {
+  const unmet = [];
+  if (!checksConfirmed) unmet.push("Confirm that verification, privacy review and right-of-reply handling are complete.");
+  if (consent === false) unmet.push("The reporter did not consent to publication.");
+  if (verification !== "verified") unmet.push(`Verification status is not “verified” (currently “${verification}”).`);
+  if (summary.length < SUMMARY_MIN) unmet.push(`Public summary is missing or shorter than ${SUMMARY_MIN} characters (currently ${summary.length} characters).`);
+  if (!PUBLISHABLE_STATUSES.has(status)) unmet.push(`Case status “${status}” cannot be published; use under_review, verification, referred or resolved.`);
+  return unmet;
+}
 
 // Saving a review never publishes anything by itself. Publication additionally
 // requires an explicit `approvePublication: true` in the same request, and even
@@ -42,7 +58,12 @@ function createReportUpdateHandler(dependencies = {}) {
       return res.status(400).json({ error: "Invalid review data" });
     }
     if (approvePublication && !consentConfirmed) {
-      return res.status(400).json({ error: "Confirm that verification, privacy review and right-of-reply handling are complete before approving publication" });
+      const unmet = publicationUnmet({ verification, summary, status, checksConfirmed: false });
+      return res.status(400).json({
+        error: "Confirm that verification, privacy review and right-of-reply handling are complete before approving publication",
+        publicationUnmet: unmet,
+        message: `Nothing was saved or published. Still needed: ${unmet.join(" ")}`
+      });
     }
     try {
       const sql = neonImpl(env.ADMIN_DATABASE_URL);
@@ -90,8 +111,17 @@ function createReportUpdateHandler(dependencies = {}) {
       )
       SELECT report_id FROM event_inserted`;
       if (!result.length) return res.status(404).json({ error: "Case not found" });
-      const approved = await sql`SELECT public_approved_at IS NOT NULL AS approved FROM public.reports WHERE id=${id}`;
-      return res.status(200).json({ saved: true, publicApproved: Boolean(approved[0]?.approved) });
+      const approved = await sql`SELECT public_approved_at IS NOT NULL AS approved, publication_consent FROM public.reports WHERE id=${id}`;
+      const publicApproved = Boolean(approved[0]?.approved);
+      const unmet = approvePublication && !publicApproved
+        ? publicationUnmet({ consent: approved[0]?.publication_consent === true, verification, summary, status })
+        : [];
+      const message = publicApproved
+        ? "Saved. Explicitly approved for public display."
+        : unmet.length
+          ? `Saved, but nothing was published. Still needed: ${unmet.join(" ")}`
+          : "Saved. Nothing was published.";
+      return res.status(200).json({ saved: true, publicApproved, publicationUnmet: unmet, message });
     } catch (e) {
       logger.error("Admin update failed:", e?.code || "unknown error");
       return res.status(503).json({ error: "Review update could not be saved" });
@@ -102,3 +132,4 @@ function createReportUpdateHandler(dependencies = {}) {
 module.exports = createReportUpdateHandler();
 module.exports.createReportUpdateHandler = createReportUpdateHandler;
 module.exports.SUMMARY_MIN = SUMMARY_MIN;
+module.exports.publicationUnmet = publicationUnmet;
