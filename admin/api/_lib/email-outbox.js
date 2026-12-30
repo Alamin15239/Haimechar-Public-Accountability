@@ -1,7 +1,11 @@
 "use strict";
 
 const crypto = require("crypto");
-const neon = connectionString => require("@neondatabase/serverless").neon(connectionString);
+const neon = connectionString => require("@neondatabase/serverless").neon(connectionString, {
+  fetchFunction: (url, options = {}) => fetch(url, {
+    ...options, signal: AbortSignal.timeout(DISPATCH_DB_TIMEOUT_MS)
+  })
+});
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const MAX_ATTEMPTS = 8;
 const DISPATCH_DB_TIMEOUT_MS = 1500;
@@ -67,9 +71,6 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
     if (!configured(env)) throw Object.assign(new Error("Resend is not configured"), { code: "email_not_configured" });
     if (!env.ADMIN_DATABASE_URL) throw Object.assign(new Error("Email database is not configured"), { code: "email_database_not_configured" });
     const sql = neonImpl(env.ADMIN_DATABASE_URL);
-    const queryOptions = () => ({
-      fetchOptions: { signal: AbortSignal.timeout(DISPATCH_DB_TIMEOUT_MS) }
-    });
     // Requeue stale claims and permanently discard expired/terminal auth links.
     // The token TTLs are mirrored conservatively from migration 011.
     await sql`UPDATE public.email_outbox SET
@@ -100,7 +101,7 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
         OR (status IN ('queued','failed') AND (
           (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
           OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes')
-        ))`, queryOptions());
+        ))`;
     const claimed = await sql`WITH candidates AS (
       SELECT id FROM public.email_outbox WHERE status IN ('queued','failed')
         AND next_attempt_at <= now() AND attempt_count < ${MAX_ATTEMPTS}
@@ -108,7 +109,7 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
       LIMIT ${Math.max(1, Math.min(DISPATCH_BATCH_SIZE, batchSize))}
     ) UPDATE public.email_outbox e SET status='sending', attempt_count=e.attempt_count+1,
       updated_at=now(), last_error_code=NULL FROM candidates c WHERE e.id=c.id
-      RETURNING e.id,e.recipient,e.message_type,e.subject,e.text_body,e.html_body,e.attempt_count`, queryOptions();
+      RETURNING e.id,e.recipient,e.message_type,e.subject,e.text_body,e.html_body,e.attempt_count`;
     const results = [];
     for (const message of claimed) {
       try {
@@ -128,7 +129,7 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
           last_error_code=NULL
         FROM delivered
         WHERE n.id::text=split_part(delivered.idempotency_key,':',2)
-          AND delivered.idempotency_key LIKE 'citizen-report-status:%'`, queryOptions());
+          AND delivered.idempotency_key LIKE 'citizen-report-status:%'`;
         results.push({ id: message.id, status: "sent" });
       } catch (error) {
         const terminal = error?.retryable === false || message.attempt_count >= MAX_ATTEMPTS;
@@ -149,7 +150,7 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
           email_attempts=LEAST(20,failed.attempt_count), last_error_code=${code}
         FROM failed
         WHERE n.id::text=split_part(failed.idempotency_key,':',2)
-          AND failed.idempotency_key LIKE 'citizen-report-status:%'`, queryOptions());
+          AND failed.idempotency_key LIKE 'citizen-report-status:%'`;
         results.push({ id: message.id, status: terminal ? "dead" : "retry" });
       }
     }
