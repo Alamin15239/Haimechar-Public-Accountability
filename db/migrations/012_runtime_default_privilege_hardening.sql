@@ -2,6 +2,8 @@
 -- Apply as haimechar_owner only after an isolated schema rehearsal.
 -- This migration does not change report/evidence data or enable public intake.
 
+BEGIN;
+
 -- New tables and sequences must receive no automatic grants to application roles.
 -- Every future migration must grant only the privileges its route actually needs.
 ALTER DEFAULT PRIVILEGES FOR ROLE haimechar_owner IN SCHEMA public
@@ -62,3 +64,5 @@ GRANT SELECT, INSERT, UPDATE
 -- The private admin dispatcher is the only role with outbox access.
 GRANT SELECT, INSERT, UPDATE
   ON TABLE public.email_outbox TO haimechar_admin;
+
+COMMIT;
