@@ -4,6 +4,9 @@ const crypto = require("crypto");
 const neon = connectionString => require("@neondatabase/serverless").neon(connectionString);
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const MAX_ATTEMPTS = 8;
+const DISPATCH_DB_TIMEOUT_MS = 1500;
+const RESEND_TIMEOUT_MS = 4500;
+const DISPATCH_BATCH_SIZE = 1;
 
 const TYPES = new Set(["citizen_verification","citizen_password_reset","report_status","security_alert"]);
 function validMessage(message) {
@@ -47,7 +50,7 @@ function createResendSender({ env = process.env, fetchImpl = globalThis.fetch } 
       method: "POST",
       headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json",
         "Idempotency-Key": "haimechar-email-" + message.id },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(12000)
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(RESEND_TIMEOUT_MS)
     });
     let body = {}; try { body = await response.json(); } catch {}
     if (!response.ok || typeof body.id !== "string") {
@@ -58,30 +61,65 @@ function createResendSender({ env = process.env, fetchImpl = globalThis.fetch } 
     return { providerMessageId: body.id };
   };
 }
-function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail, batchSize = 10 } = {}) {
+function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail, batchSize = DISPATCH_BATCH_SIZE } = {}) {
   const sender = sendEmail || createResendSender({ env });
   return async function dispatch() {
     if (!configured(env)) throw Object.assign(new Error("Resend is not configured"), { code: "email_not_configured" });
     if (!env.ADMIN_DATABASE_URL) throw Object.assign(new Error("Email database is not configured"), { code: "email_database_not_configured" });
     const sql = neonImpl(env.ADMIN_DATABASE_URL);
-    await sql`UPDATE public.email_outbox SET status=CASE WHEN attempt_count >= ${MAX_ATTEMPTS} THEN 'dead' ELSE 'failed' END,
-      next_attempt_at=now(), last_error_code='dispatch_timeout', updated_at=now()
-      WHERE status='sending' AND updated_at < now()-interval '10 minutes'`;
+    const queryOptions = () => ({
+      fetchOptions: { signal: AbortSignal.timeout(DISPATCH_DB_TIMEOUT_MS) }
+    });
+    // Requeue stale claims and permanently discard expired/terminal auth links.
+    // The token TTLs are mirrored conservatively from migration 011.
+    await sql`UPDATE public.email_outbox SET
+      status=CASE
+        WHEN attempt_count >= ${MAX_ATTEMPTS}
+          OR (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
+          OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes')
+        THEN 'dead' ELSE 'failed' END,
+      text_body=CASE
+        WHEN message_type IN ('citizen_verification','citizen_password_reset')
+          AND (attempt_count >= ${MAX_ATTEMPTS}
+            OR (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
+            OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes'))
+        THEN '[redacted]' ELSE text_body END,
+      html_body=CASE
+        WHEN message_type IN ('citizen_verification','citizen_password_reset')
+          AND (attempt_count >= ${MAX_ATTEMPTS}
+            OR (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
+            OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes'))
+        THEN NULL ELSE html_body END,
+      next_attempt_at=now(),
+      last_error_code=CASE
+        WHEN (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
+          OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes')
+        THEN 'email_link_expired' ELSE 'dispatch_timeout' END,
+      updated_at=now()
+      WHERE (status='sending' AND updated_at < now()-interval '10 minutes')
+        OR (status IN ('queued','failed') AND (
+          (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
+          OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes')
+        ))`, queryOptions());
     const claimed = await sql`WITH candidates AS (
       SELECT id FROM public.email_outbox WHERE status IN ('queued','failed')
         AND next_attempt_at <= now() AND attempt_count < ${MAX_ATTEMPTS}
       ORDER BY created_at ASC FOR UPDATE SKIP LOCKED
-      LIMIT ${Math.max(1, Math.min(25, batchSize))}
+      LIMIT ${Math.max(1, Math.min(DISPATCH_BATCH_SIZE, batchSize))}
     ) UPDATE public.email_outbox e SET status='sending', attempt_count=e.attempt_count+1,
       updated_at=now(), last_error_code=NULL FROM candidates c WHERE e.id=c.id
-      RETURNING e.id,e.recipient,e.message_type,e.subject,e.text_body,e.html_body,e.attempt_count`;
+      RETURNING e.id,e.recipient,e.message_type,e.subject,e.text_body,e.html_body,e.attempt_count`, queryOptions();
     const results = [];
     for (const message of claimed) {
       try {
         const sent = await sender(message);
         await sql`WITH delivered AS (
           UPDATE public.email_outbox SET status='sent', provider_message_id=${sent.providerMessageId},
-            sent_at=now(), updated_at=now(), last_error_code=NULL
+            sent_at=now(), updated_at=now(), last_error_code=NULL,
+            text_body=CASE WHEN message_type IN ('citizen_verification','citizen_password_reset')
+              THEN '[redacted]' ELSE text_body END,
+            html_body=CASE WHEN message_type IN ('citizen_verification','citizen_password_reset')
+              THEN NULL ELSE html_body END
           WHERE id=${message.id} AND status='sending'
           RETURNING id,idempotency_key,attempt_count
         )
@@ -90,7 +128,7 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
           last_error_code=NULL
         FROM delivered
         WHERE n.id::text=split_part(delivered.idempotency_key,':',2)
-          AND delivered.idempotency_key LIKE 'citizen-report-status:%'`;
+          AND delivered.idempotency_key LIKE 'citizen-report-status:%'`, queryOptions());
         results.push({ id: message.id, status: "sent" });
       } catch (error) {
         const terminal = error?.retryable === false || message.attempt_count >= MAX_ATTEMPTS;
@@ -99,7 +137,11 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
         const code = /^[a-z0-9_]{1,64}$/i.test(error?.code || "") ? error.code : "delivery_failed";
         await sql`WITH failed AS (
           UPDATE public.email_outbox SET status=${terminal ? "dead" : "failed"},
-            next_attempt_at=${retryAt}, last_error_code=${code}, updated_at=now()
+            next_attempt_at=${retryAt}, last_error_code=${code}, updated_at=now(),
+            text_body=CASE WHEN ${terminal} AND message_type IN ('citizen_verification','citizen_password_reset')
+              THEN '[redacted]' ELSE text_body END,
+            html_body=CASE WHEN ${terminal} AND message_type IN ('citizen_verification','citizen_password_reset')
+              THEN NULL ELSE html_body END
           WHERE id=${message.id} AND status='sending'
           RETURNING idempotency_key,attempt_count
         )
@@ -107,12 +149,12 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
           email_attempts=LEAST(20,failed.attempt_count), last_error_code=${code}
         FROM failed
         WHERE n.id::text=split_part(failed.idempotency_key,':',2)
-          AND failed.idempotency_key LIKE 'citizen-report-status:%'`;
+          AND failed.idempotency_key LIKE 'citizen-report-status:%'`, queryOptions());
         results.push({ id: message.id, status: terminal ? "dead" : "retry" });
       }
     }
     return { processed: claimed.length, results };
   };
 }
-module.exports = { TYPES, RESEND_ENDPOINT, MAX_ATTEMPTS, validMessage, configured,
+module.exports = { TYPES, RESEND_ENDPOINT, MAX_ATTEMPTS, DISPATCH_DB_TIMEOUT_MS, RESEND_TIMEOUT_MS, DISPATCH_BATCH_SIZE, validMessage, configured,
   createEmailOutbox, createResendSender, createResendDispatcher };
