@@ -126,6 +126,6 @@ Migration `010_resend_email_outbox.sql` creates the outbox. The production catal
 
 Configure these Vercel environment variables on the appropriate public/admin deployment environments before enabling delivery:
 
-- `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `CRON_SECRET`: private admin Vercel project only. Use `Haimchar <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
+- `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `EMAIL_CRON_SECRET`: private admin Vercel project only. Keep `EMAIL_CRON_SECRET` separate from `CRON_SECRET`, which remains dedicated to the public project's evidence-retention endpoint. Use `Haimchar <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
 
-Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute cron schedule is configured in `admin/vercel.json`. These code changes do not perform a production deployment or database migration. Any production change requires separate owner authorization and an isolated rehearsal.
+Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The five-minute email-dispatch schedule is configured in `cloudflare/email-dispatch-cron/wrangler.toml`. These code changes do not perform a production deployment or database migration. Any production change requires separate owner authorization and an isolated rehearsal.
