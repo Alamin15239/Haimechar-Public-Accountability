@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/consolidate-citizen-api-functions
       - fix/citizen-reset-link-browser-flow
   pull_request:
     branches:
