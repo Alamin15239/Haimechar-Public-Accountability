@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { configured, validMessage, createResendSender, RESEND_ENDPOINT,
   DISPATCH_DB_TIMEOUT_MS, RESEND_TIMEOUT_MS, DISPATCH_BATCH_SIZE } = require("./email-outbox");
 
-const env = { RESEND_API_KEY: "re_test_key", EMAIL_FROM: "Haimchar <noreply@example.org>" };
+const env = { RESEND_API_KEY: "re_test_key", EMAIL_FROM: "Jonosartho <noreply@example.org>" };
 
 test("validates supported transactional message types and payload limits", () => {
   assert.equal(validMessage({ type: "report_status", to: "citizen@example.com",

@@ -5,18 +5,18 @@ const assert = require("node:assert/strict");
 const { validateVerificationSource } = require("../admin/api/_lib/source-registry");
 
 const base = {
-  name: "Haimchar Municipality",
+  name: "Chandpur Municipality",
   baseUrl: "https://www.haimchar.gov.bd/notices/",
   sourceType: "government",
-  jurisdiction: "Haimchar, Chandpur"
+  jurisdiction: "Chandpur, Chattogram"
 };
 
 test("normalizes a valid HTTPS public source and disables it by default", () => {
   assert.deepEqual(validateVerificationSource(base), {
-    name: "Haimchar Municipality",
+    name: "Chandpur Municipality",
     baseUrl: "https://www.haimchar.gov.bd/notices",
     sourceType: "government",
-    jurisdiction: "Haimchar, Chandpur",
+    jurisdiction: "Chandpur, Chattogram",
     enabled: false
   });
 });

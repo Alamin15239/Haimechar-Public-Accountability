@@ -109,7 +109,7 @@ test("handler passes through the stubbed dispatcher result (unit test; no DB or 
     EMAIL_CRON_SECRET: secret,
     ADMIN_DATABASE_URL: "postgresql://isolated.invalid/test",
     RESEND_API_KEY: "re_test_synthetic_only",
-    EMAIL_FROM: "Haimchar Test <test@example.invalid>"
+    EMAIL_FROM: "Jonosartho Test <test@example.invalid>"
   }, async () => {
     const res = response();
     await emailDispatch({ method: "GET", headers: { authorization: "Bearer " + secret } }, res);

@@ -1,4 +1,4 @@
-# Z.ai Implementation Handoff — Complete Haimchar Public Accountability
+# Z.ai Implementation Handoff — Complete Jonosartho (জনস্বার্থ) Public Accountability
 
 **Repository:** `Alamin15239/Haimechar-Public-Accountability`  
 **Production branch:** `main`  
@@ -12,7 +12,7 @@
 
 ## 1. Your assignment
 
-Act as the senior full-stack engineer responsible for bringing the existing Haimchar Public Accountability application to a secure, tested, launch-ready state.
+Act as the senior full-stack engineer responsible for bringing the existing Jonosartho (জনস্বার্থ) Public Accountability application to a secure, tested, launch-ready state.
 
 Do not stop after writing a plan, listing issues, or changing the homepage. Inspect the repository, implement the missing work, run the tests, fix failures, and deliver working code with a clear completion report.
 
