@@ -1,7 +1,7 @@
 const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
-const { validateGatewayUrl } = require("./_lib/evidence-object-deletion");
+const { validateGatewayUrl, parseEvidenceStorageKey } = require("./_lib/evidence-object-deletion");
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -83,7 +83,7 @@ module.exports = async function handler(req, res) {
     if (!rows || rows.length !== 1) return res.status(404).json({ error: "Clean evidence was not found" });
 
     const evidence = rows[0];
-    if (evidence.storage_key !== "evidence/" + id) {
+    if (parseEvidenceStorageKey(evidence.storage_key)?.namespace !== "evidence") {
       return res.status(404).json({ error: "Evidence is not available for download" });
     }
 

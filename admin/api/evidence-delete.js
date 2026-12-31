@@ -1,9 +1,8 @@
 const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
-const { deleteEvidenceObjects, validateGatewayUrl } = require("./_lib/evidence-object-deletion");
+const { deleteEvidenceObjects, validateGatewayUrl, parseEvidenceStorageKey } = require("./_lib/evidence-object-deletion");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const STORAGE_KEY = /^(?:quarantine|evidence)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
@@ -48,8 +47,7 @@ module.exports = async function handler(req, res) {
       return res.status(409).json({ error: "Evidence was not found or is currently being processed" });
     }
     evidence = rows[0];
-    if (!STORAGE_KEY.test(String(evidence.storage_key || ""))
-        || (evidence.storage_key !== "quarantine/" + id && evidence.storage_key !== "evidence/" + id)) {
+    if (!parseEvidenceStorageKey(evidence.storage_key)) {
       await sql`
         UPDATE public.evidence_files SET scan_claim_token = NULL, scan_claimed_at = NULL
         WHERE id = ${id} AND scan_claim_token = ${evidence.scan_claim_token}
@@ -57,7 +55,7 @@ module.exports = async function handler(req, res) {
       return res.status(409).json({ error: "Evidence storage reference is invalid; deletion was stopped" });
     }
 
-    await deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId: id });
+    await deleteEvidenceObjects({ gatewayUrl, gatewaySecret, storageKey: evidence.storage_key });
 
     const removed = await sql`
       WITH deleted_evidence AS (

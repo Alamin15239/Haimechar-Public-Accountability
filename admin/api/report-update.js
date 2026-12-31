@@ -3,7 +3,7 @@
 const crypto = require("crypto");
 const neon = (connectionString) => require("@neondatabase/serverless").neon(connectionString);
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
-const { deleteEvidenceObjects, validateGatewayUrl } = require("./_lib/evidence-object-deletion");
+const { deleteEvidenceObjects, validateGatewayUrl, parseEvidenceStorageKey } = require("./_lib/evidence-object-deletion");
 
 const statuses = new Set(["received", "under_review", "verification", "referred", "resolved", "rejected"]);
 const verifications = new Set(["unverified", "in_progress", "verified", "not_verified"]);
@@ -75,10 +75,10 @@ function createReportUpdateHandler(dependencies = {}) {
           publicMessage: "Secure evidence deletion is not configured. Nothing was deleted." });
       }
       for (const item of evidence) {
-        if (item.storage_key !== "quarantine/" + item.id && item.storage_key !== "evidence/" + item.id) {
-          throw new Error("Evidence storage key did not match its record");
+        if (!parseEvidenceStorageKey(item.storage_key)) {
+          throw new Error("Evidence storage key is not a valid private object key");
         }
-        await deleteEvidenceObjectsImpl({ gatewayUrl, gatewaySecret, evidenceId: item.id });
+        await deleteEvidenceObjectsImpl({ gatewayUrl, gatewaySecret, storageKey: item.storage_key });
       }
       if (typeof env.ADMIN_SESSION_SECRET !== "string" || env.ADMIN_SESSION_SECRET.length < 32) {
         throw new Error("Deletion audit secret is not configured");
@@ -150,7 +150,7 @@ function createReportUpdateHandler(dependencies = {}) {
         }
         return await deleteReport(sql, b, id, actor, res);
       } catch (e) {
-        logger.error("Admin action failed:", e?.code || "unknown error");
+        logger.error("Admin action failed:", e?.code || "no-code", String(e?.message || "unknown error").slice(0, 200));
         return res.status(503).json({ error: "The action could not be completed. Nothing was deleted." });
       }
     }

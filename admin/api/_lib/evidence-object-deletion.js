@@ -16,18 +16,28 @@ function validateGatewayUrl(value) {
   }
 }
 
-async function deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId, fetchImpl = fetch }) {
+// The gateway generates the object UUID at upload time; it is NOT the
+// evidence_files row id (the database generates that separately). Always
+// derive the object id from the stored storage_key, never from the row id.
+function parseEvidenceStorageKey(key) {
+  const match = /^(quarantine|evidence)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
+    .exec(typeof key === "string" ? key : "");
+  return match ? { namespace: match[1].toLowerCase(), objectId: match[2].toLowerCase() } : null;
+}
+
+async function deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId, storageKey, fetchImpl = fetch }) {
   const base = validateGatewayUrl(gatewayUrl);
-  if (!base || typeof gatewaySecret !== "string" || gatewaySecret.length < 32
-      || !UUID.test(String(evidenceId || ""))) {
+  const objectId = storageKey !== undefined
+    ? parseEvidenceStorageKey(storageKey)?.objectId
+    : (UUID.test(String(evidenceId || "")) ? String(evidenceId).toLowerCase() : null);
+  if (!base || typeof gatewaySecret !== "string" || gatewaySecret.length < 32 || !objectId) {
     throw new TypeError("Valid private evidence deletion settings are required");
   }
 
   const deleted = [];
-  // The caller validates that the database storage key matches this UUID.
   // A promotion can leave both namespaces populated if a later DB or cleanup
   // step failed. Confirm both idempotent deletes before removing DB metadata.
-  for (const objectKey of ["quarantine/" + evidenceId, "evidence/" + evidenceId]) {
+  for (const objectKey of ["quarantine/" + objectId, "evidence/" + objectId]) {
     const response = await fetchImpl(base + "/delete", {
       method: "DELETE",
       headers: {
@@ -49,4 +59,4 @@ async function deleteEvidenceObjects({ gatewayUrl, gatewaySecret, evidenceId, fe
   return deleted;
 }
 
-module.exports = { deleteEvidenceObjects, validateGatewayUrl };
+module.exports = { deleteEvidenceObjects, validateGatewayUrl, parseEvidenceStorageKey };

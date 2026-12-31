@@ -84,3 +84,28 @@ test("successful HTTP responses without a positive JSON acknowledgement are not 
     fetchImpl: async () => new Response("not-json", { status: 200 })
   }), /deletion was not confirmed/);
 });
+
+test("storageKey object UUID (gateway-generated, differs from row id) drives deletion", async () => {
+  const { parseEvidenceStorageKey } = require("./evidence-object-deletion");
+  const OBJECT = "7d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6b";
+  assert.deepEqual(parseEvidenceStorageKey("evidence/" + OBJECT),
+    { namespace: "evidence", objectId: OBJECT });
+  assert.equal(parseEvidenceStorageKey("evidence/../../secret"), null);
+  assert.equal(parseEvidenceStorageKey("evidence/" + OBJECT + "/extra"), null);
+  const keys = [];
+  const deleted = await deleteEvidenceObjects({
+    gatewayUrl: OPTIONS.gatewayUrl, gatewaySecret: SECRET,
+    storageKey: "evidence/" + OBJECT,
+    fetchImpl: async (url, options) => {
+      keys.push(JSON.parse(options.body).objectKey);
+      return Response.json({ ok: true });
+    }
+  });
+  assert.deepEqual(deleted, ["quarantine/" + OBJECT, "evidence/" + OBJECT]);
+  assert.deepEqual(keys, deleted);
+  await assert.rejects(deleteEvidenceObjects({
+    gatewayUrl: OPTIONS.gatewayUrl, gatewaySecret: SECRET,
+    storageKey: "evidence/not-a-uuid",
+    fetchImpl: async () => Response.json({ ok: true })
+  }), /settings/);
+});

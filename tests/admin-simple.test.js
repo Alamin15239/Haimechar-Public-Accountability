@@ -12,6 +12,8 @@ const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const REPORT = "11111111-2222-4333-8444-555555555555";
 const EVIDENCE = "22222222-3333-4444-8555-666666666666";
+// Gateway-generated object UUID: in production this differs from the row id.
+const EVIDENCE_OBJECT = "33333333-4444-4555-8666-777777777777";
 const ACTOR = { email: "admin@example.test", nonce: "a".repeat(32) };
 const ENV = {
   ADMIN_EMAIL: "admin@example.test",
@@ -129,7 +131,7 @@ test("delete needs the exact reference and admin auth + origin", async () => {
 });
 
 test("delete removes evidence objects first, then the report via the definer function", async () => {
-  const evidence = [{ id: EVIDENCE, storage_key: "evidence/" + EVIDENCE, scan_claim_token: "claim" }];
+  const evidence = [{ id: EVIDENCE, storage_key: "evidence/" + EVIDENCE_OBJECT, scan_claim_token: "claim" }];
   const { handler, calls, gateway } = updateHarness({
     current: { status: "received", publication_consent: true }, evidence });
   const res = await handler(req({ action: "delete", id: REPORT, confirmReference: "JS-TEST123456" }), context());
@@ -137,7 +139,7 @@ test("delete removes evidence objects first, then the report via the definer fun
   assert.equal(res.body.deleted, true);
   assert.equal(res.body.evidenceObjectsDeleted, 2);
   assert.equal(gateway.length, 1);
-  assert.equal(gateway[0].evidenceId, EVIDENCE);
+  assert.equal(gateway[0].storageKey, "evidence/" + EVIDENCE_OBJECT);
   const del = calls.find((c) => c.query.includes("delete_admin_report"));
   assert.ok(del, "report deleted through migration 015 function");
   assert.match(del.values[1], /^[0-9a-f]{64}$/, "actor is hashed in audit");
