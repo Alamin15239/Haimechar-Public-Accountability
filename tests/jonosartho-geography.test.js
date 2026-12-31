@@ -15,7 +15,7 @@ test("geography data: 8 divisions, 64 districts, bilingual, unique slugs per div
     assert.equal(new Set(d.districts.map((x) => x.slug)).size, d.districts.length);
     for (const x of d.districts) assert.ok(x.en && /[\u0980-\u09FF]/.test(x.bn), x.slug);
   }
-  // Haimchar's district remains available under Chattogram.
+  // Chandpur district remains available under Chattogram.
   assert.equal(geo.district("chattogram", "chandpur").bn, "চাঁদপুর");
   assert.equal(geo.label("dhaka", "dhaka", "en"), "Dhaka, Dhaka");
 });

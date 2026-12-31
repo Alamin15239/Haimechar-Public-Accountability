@@ -8,7 +8,7 @@ const base = {
   id: "11111111-1111-4111-8111-111111111111",
   title: "Road damaged near market",
   description: "The public road is damaged near the market.",
-  location_text: "Haimchar bazar",
+  location_text: "Chandpur bazar",
   incident_date: "2026-12-20",
   submitted_at: "2026-12-21T12:00:00.000Z"
 };

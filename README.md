@@ -1,6 +1,6 @@
 # Jonosartho (জনস্বার্থ) — Public Accountability for Bangladesh
 
-Bilingual, mobile-first civic-information website open to reports from anywhere in Bangladesh (formerly Haimechar Public Accountability, Haimchar Upazila). Independent citizen initiative; not a government body or the Anti-Corruption Commission.
+Bilingual, mobile-first civic-information website open to reports from anywhere in Bangladesh. Independent citizen initiative; not a government body or the Anti-Corruption Commission.
 
 ## Hosting and deployment
 
