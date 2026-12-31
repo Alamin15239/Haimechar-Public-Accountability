@@ -99,8 +99,8 @@ function createReportUpdateHandler(dependencies = {}) {
        INSERT INTO public.email_outbox
         (recipient,message_type,subject,text_body,idempotency_key)
        SELECT account.email,'report_status',
-        'Haimchar report status update',
-        'The status of your Haimchar report ' || report.reference_code || ' is now ' || report.status || '. Sign in to your citizen account to view the update.',
+        'Jonosartho report status update',
+        'The status of your Jonosartho report ' || report.reference_code || ' is now ' || report.status || '. Sign in to your citizen account to view the update.',
         'citizen-report-status:' || notification_inserted.id::text
        FROM notification_inserted
        JOIN public.citizen_accounts account ON account.id=notification_inserted.citizen_id
