@@ -5,7 +5,7 @@ const {
   BATCH_SIZE,
   CONCURRENCY,
   isEvidenceStorageKey,
-  isEvidenceStorageKeyForId,
+  evidenceObjectId,
   isRetentionExpired,
   deleteExpiredEvidence
 } = require("./evidence-retention");
@@ -67,9 +67,11 @@ test("only UUID-backed quarantine and clean evidence keys are accepted", () => {
   assert.equal(isEvidenceStorageKey("evidence/../../secret"), false);
   assert.equal(isEvidenceStorageKey("other/" + ID), false);
   assert.equal(isEvidenceStorageKey("evidence/" + ID + "/extra"), false);
-  assert.equal(isEvidenceStorageKeyForId("evidence/" + ID, ID), true);
-  assert.equal(isEvidenceStorageKeyForId("quarantine/" + ID, ID), true);
-  assert.equal(isEvidenceStorageKeyForId("evidence/" + REPORT_ID, ID), false);
+  // Object UUID is gateway-generated and normally differs from the row id.
+  assert.equal(evidenceObjectId("evidence/" + REPORT_ID), REPORT_ID);
+  assert.equal(evidenceObjectId("quarantine/" + REPORT_ID), REPORT_ID);
+  assert.equal(evidenceObjectId("evidence/../../secret"), null);
+  assert.equal(evidenceObjectId("other/" + ID), null);
 });
 
 test("rejects gateway URLs containing credentials, query strings or fragments before database access", async () => {
@@ -179,8 +181,8 @@ test("metadata is retained when first namespace deletion fails", async () => {
   assert.equal(sql.calls(), 4);
 });
 
-test("malformed or mismatched storage keys are never sent to gateway", async () => {
-  for (const key of ["evidence/../../secret", "evidence/" + REPORT_ID, "quarantine/" + REPORT_ID]) {
+test("malformed storage keys are never sent to gateway", async () => {
+  for (const key of ["evidence/../../secret", "evidence/not-a-uuid", "other/" + REPORT_ID]) {
     const sql = makeSql(candidate(key));
     let calls = 0;
     const result = await deleteExpiredEvidence({

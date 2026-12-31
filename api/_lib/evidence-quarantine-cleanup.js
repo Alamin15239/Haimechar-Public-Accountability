@@ -9,6 +9,11 @@ async function processWithConcurrency(items, worker) {
   }
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function evidenceObjectId(key) {
+  const match = /^(?:quarantine|evidence)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
+    .exec(typeof key === "string" ? key : "");
+  return match ? match[1].toLowerCase() : null;
+}
 const CLEANUP_EVENT = "evidence_quarantine_cleanup_succeeded";
 
 function isCleanEvidenceRecord(item) {
@@ -16,7 +21,8 @@ function isCleanEvidenceRecord(item) {
     && UUID.test(String(item.id || ""))
     && UUID.test(String(item.report_id || ""))
     && item.scan_status === "clean"
-    && item.storage_key === "evidence/" + item.id;
+    && evidenceObjectId(item.storage_key) !== null
+    && item.storage_key.startsWith("evidence/");
 }
 
 async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl = fetch }) {
@@ -39,7 +45,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
           AND event.note = 'Quarantine cleanup attempt failed for evidence ' || evidence.id::text || '.'
       ) AS attempts ON TRUE
       WHERE evidence.scan_status = 'clean'
-        AND evidence.storage_key = 'evidence/' || evidence.id::text
+        AND evidence.storage_key ~ '^evidence/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         AND NOT EXISTS (
           SELECT 1
           FROM public.report_events AS event
@@ -107,7 +113,7 @@ async function deleteQuarantineCopy({ sql, gatewayUrl, gatewaySecret, fetchImpl 
           Authorization: "Bearer " + gatewaySecret,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ objectKey: "quarantine/" + item.id }),
+        body: JSON.stringify({ objectKey: "quarantine/" + evidenceObjectId(item.storage_key) }),
         signal: AbortSignal.timeout(10000),
         cache: "no-store",
         redirect: "error"
@@ -156,5 +162,6 @@ module.exports = {
   CONCURRENCY,
   CLEANUP_EVENT,
   isCleanEvidenceRecord,
+  evidenceObjectId,
   deleteQuarantineCopy
 };

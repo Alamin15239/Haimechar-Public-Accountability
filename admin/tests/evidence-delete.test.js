@@ -6,6 +6,7 @@ const Module = require("node:module");
 
 const ID = "6d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6a";
 const REPORT_ID = "11111111-2222-4333-8444-555555555555";
+const OBJECT_ID = "7d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6b";
 const TOKEN = "8d9a8f7e-6b5c-4d3e-8f2a-1b0c9d8e7f6c";
 
 async function invokeDelete({ busy = false, deleteError = null, invalidUrl = false } = {}) {
@@ -19,7 +20,7 @@ async function invokeDelete({ busy = false, deleteError = null, invalidUrl = fal
     sqlCalls.push({ query, values });
     if (query.includes("SET scan_claim_token = gen_random_uuid")) {
       return busy ? [] : [{
-        id: ID, report_id: REPORT_ID, storage_key: "quarantine/" + ID,
+        id: ID, report_id: REPORT_ID, storage_key: "quarantine/" + OBJECT_ID,
         scan_claim_token: TOKEN
       }];
     }
@@ -35,10 +36,14 @@ async function invokeDelete({ busy = false, deleteError = null, invalidUrl = fal
     },
     "./_lib/evidence-object-deletion": {
       validateGatewayUrl: value => !invalidUrl && value === "https://gateway.example",
+      parseEvidenceStorageKey: key => {
+        const m = /^(quarantine|evidence)\/([0-9a-f-]{36})$/i.exec(key || "");
+        return m ? { namespace: m[1], objectId: m[2] } : null;
+      },
       deleteEvidenceObjects: async args => {
         objectDeletes.push(args);
         if (deleteError) throw deleteError;
-        return ["quarantine/" + ID, "evidence/" + ID];
+        return ["quarantine/" + OBJECT_ID, "evidence/" + OBJECT_ID];
       }
     }
   };

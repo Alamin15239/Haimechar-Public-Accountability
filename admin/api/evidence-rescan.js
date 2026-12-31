@@ -5,7 +5,7 @@ const { neon } = require("@neondatabase/serverless");
 const { requireAdmin, config, originAllowed } = require("./_lib/auth");
 const { scanWithBouncer } = require("./_lib/bouncer-scanner");
 const { inspectEvidence, MAX_EVIDENCE_BYTES } = require("./_lib/evidence-validation");
-const { validateGatewayUrl } = require("./_lib/evidence-object-deletion");
+const { validateGatewayUrl, parseEvidenceStorageKey } = require("./_lib/evidence-object-deletion");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STORAGE_KEY = /^quarantine\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -181,7 +181,7 @@ module.exports = async function handler(req, res) {
       });
       let promoted;
       try { promoted = await promoteResponse.json(); } catch { promoted = null; }
-      const expectedKey = "evidence/" + claimed.id;
+      const expectedKey = "evidence/" + parseEvidenceStorageKey(claimed.storage_key).objectId;
       if (!promoteResponse.ok || !promoted || promoted.ok !== true
           || promoted.objectKey !== expectedKey
           || promoted.sizeBytes !== Number(claimed.size_bytes)
@@ -236,7 +236,7 @@ module.exports = async function handler(req, res) {
     if (!rejected || rejected.length !== 1) {
       throw new Error("Rejected evidence metadata and audit event were not committed");
     }
-    for (const key of [claimed.storage_key, "evidence/" + claimed.id]) {
+    for (const key of [claimed.storage_key, "evidence/" + parseEvidenceStorageKey(claimed.storage_key).objectId]) {
       try { await deleteObject(key); }
       catch (cleanupError) {
         console.error("Rejected evidence object cleanup failed:", cleanupError?.message || "unknown error");

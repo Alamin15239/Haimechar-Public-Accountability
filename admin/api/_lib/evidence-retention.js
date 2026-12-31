@@ -16,9 +16,12 @@ function isEvidenceStorageKey(key) {
     && /^(?:quarantine|evidence)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key);
 }
 
-function isEvidenceStorageKeyForId(key, id) {
-  return UUID.test(String(id || ""))
-    && (key === "quarantine/" + id || key === "evidence/" + id);
+// The object UUID in storage_key is gateway-generated and differs from the
+// evidence_files row id; derive it from the key itself.
+function evidenceObjectId(key) {
+  const match = /^(?:quarantine|evidence)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
+    .exec(typeof key === "string" ? key : "");
+  return match ? match[1].toLowerCase() : null;
 }
 
 function isRetentionExpired(uploadedAt, now = Date.now()) {
@@ -114,8 +117,7 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, actorId =
     result.examined += 1;
     if (!item || !UUID.test(String(item.id || ""))
         || !UUID.test(String(item.report_id || ""))
-        || !isEvidenceStorageKey(item.storage_key)
-        || !isEvidenceStorageKeyForId(item.storage_key, item.id)
+        || !evidenceObjectId(item.storage_key)
         || !isRetentionExpired(item.uploaded_at)) {
       await recordFailure(item);
       result.failed += 1;
@@ -138,9 +140,10 @@ async function deleteExpiredEvidence({ sql, gatewayUrl, gatewaySecret, actorId =
       if (!claims || claims.length !== 1) return;
       claimToken = claims[0].scan_claim_token;
 
-      // Promotion copies quarantine/{id} to evidence/{id}. Delete both
-      // namespaces so a partial promotion cannot leave an untracked R2 object.
-      const keys = ["quarantine/" + item.id, "evidence/" + item.id];
+      // Promotion copies quarantine/{objectId} to evidence/{objectId}. Delete
+      // both namespaces so a partial promotion cannot leave an untracked object.
+      const objectId = evidenceObjectId(item.storage_key);
+      const keys = ["quarantine/" + objectId, "evidence/" + objectId];
       let storageConfirmed = true;
       for (const key of keys) {
         if (!await deleteStorageObject(base, key, gatewaySecret, fetchImpl)) {
@@ -212,7 +215,7 @@ module.exports = {
   BATCH_SIZE,
   CONCURRENCY,
   isEvidenceStorageKey,
-  isEvidenceStorageKeyForId,
+  evidenceObjectId,
   isRetentionExpired,
   deleteExpiredEvidence
 };

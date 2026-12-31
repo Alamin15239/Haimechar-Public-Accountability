@@ -1,6 +1,6 @@
 const crypto=require("crypto");
 const {neon,requireCitizen,originAllowed}=require("../citizen-auth");
-const {deleteEvidenceObjects,validateGatewayUrl}=require("../evidence-object-deletion");
+const {deleteEvidenceObjects,validateGatewayUrl,parseEvidenceStorageKey}=require("../evidence-object-deletion");
 module.exports=async function(req,res){
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");
  if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed"})}
@@ -31,9 +31,9 @@ module.exports=async function(req,res){
    return res.status(503).json({error:"Secure evidence deletion is not configured. No report data was removed."});
   }
   for(const item of evidence){
-   if(item.storage_key!=="quarantine/"+item.id&&item.storage_key!=="evidence/"+item.id)
-    throw new Error("Evidence storage key did not match its record");
-   await deleteEvidenceObjects({gatewayUrl,gatewaySecret,evidenceId:item.id});
+   if(!parseEvidenceStorageKey(item.storage_key))
+    throw new Error("Evidence storage key is not a valid private object key");
+   await deleteEvidenceObjects({gatewayUrl,gatewaySecret,storageKey:item.storage_key});
   }
   if(typeof process.env.CITIZEN_AUTH_SECRET!=="string"||Buffer.byteLength(process.env.CITIZEN_AUTH_SECRET)<32)
    throw new Error("Deletion audit secret is not configured");
