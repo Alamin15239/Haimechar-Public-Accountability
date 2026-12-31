@@ -12,3 +12,317 @@
 #publication-approval{border:1px solid #d9e2dd;background:#f3f8f5;border-radius:8px;padding:12px;margin-top:4px}
 #publication-approval .check{display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.6}
 #publication-approval .check input{margin-top:3px}
+
+/* ==========================================================================
+   Interface polish layer — private admin (appended; overrides rules above)
+   Dense case-work surface: stays compact, but tiny meta text is raised to
+   >=12px, status remains conveyed by the text in .case span (never colour
+   alone), and every interactive element gets a visible focus ring.
+   Tokens match the public/account surfaces.
+   ========================================================================== */
+:root{
+  --deep:#0c2b33;--green-700:#0f5c46;--green-800:#0c4a38;--green-600:#147a5c;
+  --mint:#dff2e8;--mint-soft:#eef7f1;--amber:#b4531f;--amber-dark:#8a3d12;
+  --amber-soft:#fdf3e3;--ink:#17323a;--muted:#43565a;--paper:#f4f6f3;
+  --line:#d9e4dc;--radius:14px;--radius-sm:10px;
+  --shadow:0 16px 44px rgba(12,43,51,.10);--shadow-sm:0 4px 16px rgba(12,43,51,.06);
+  /* Remap legacy token names used by the rules above onto the new palette. */
+  --green:var(--green-700);--red:#8a2420;
+}
+body{
+  font:15px/1.55 "Noto Sans Bengali",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:linear-gradient(180deg,#e9f1ec,var(--paper) 340px);
+  color:var(--ink);
+}
+::selection{background:var(--mint);color:var(--deep)}
+
+/* --- Top bar: deep gradient, white brand, secure pill -------------------- */
+.top{
+  height:auto;min-height:78px;padding-top:14px;padding-bottom:14px;gap:12px;flex-wrap:wrap;
+  background:linear-gradient(120deg,var(--deep),#0e3d3a 55%,var(--green-800));
+  border-bottom:3px solid var(--amber);box-shadow:var(--shadow-sm);
+  position:sticky;top:0;z-index:10;
+}
+.mark{
+  background:linear-gradient(135deg,var(--amber-dark),var(--amber));color:#fff;
+  border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.25);
+}
+.brand strong{color:#fff;font-size:14px;letter-spacing:.18em}
+.brand small{color:var(--mint);font-size:11px;letter-spacing:.18em}
+.secure{
+  display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+  border:1px solid rgba(223,242,232,.38);background:rgba(255,255,255,.08);
+  color:#fff;font-size:12.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
+}
+.secure i{margin:0;background:var(--mint);box-shadow:0 0 0 3px rgba(223,242,232,.28)}
+
+/* --- Headings, eyebrows, meta -------------------------------------------- */
+main{margin:44px auto 56px}
+h1{color:var(--deep);letter-spacing:-.03em}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--green-700)}
+.muted{color:var(--muted)}
+.meta{font-size:13px;line-height:1.6;color:var(--muted)}
+.welcome{gap:16px;flex-wrap:wrap}
+
+/* --- Login card ----------------------------------------------------------- */
+.login-card{
+  border:1px solid var(--line);border-top:4px solid var(--amber);
+  border-radius:18px;box-shadow:var(--shadow);
+}
+.login-card h1{font-size:32px;line-height:1.15}
+.login-card label{font-size:13px;letter-spacing:.02em;color:var(--ink)}
+.captcha-note{
+  font-size:12.5px;line-height:1.55;color:var(--muted);
+  background:var(--mint-soft);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:11px 13px;
+}
+.error{color:#8a2420;font-size:13px;line-height:1.55}
+.error:not(:empty){
+  background:#fdf0ef;border-left:3px solid #8a2420;border-radius:8px;padding:10px 12px;
+}
+.login-foot{font-size:12px;color:var(--muted);line-height:1.55}
+
+/* --- Inputs, selects, textareas ------------------------------------------ */
+.login-card input,.detail textarea,.detail select,
+.filter input,.filter select,.finding-review select,.finding-review input{
+  border:1px solid #c8d6cc;border-radius:var(--radius-sm);background:#fff;color:var(--ink);
+  font:inherit;transition:border-color .18s ease,box-shadow .18s ease;
+}
+.login-card input,.detail textarea,.detail select{padding:12px 14px}
+.detail textarea{line-height:1.6;resize:vertical}
+.login-card input:hover,.detail textarea:hover,.detail select:hover,
+.filter input:hover,.filter select:hover,
+.finding-review select:hover,.finding-review input:hover{border-color:var(--green-600)}
+.login-card input:focus,.detail textarea:focus,.detail select:focus,
+.filter input:focus,.filter select:focus,
+.finding-review select:focus,.finding-review input:focus{
+  border-color:var(--green-700);box-shadow:0 0 0 3px rgba(20,122,92,.28);outline:none;
+}
+::placeholder{color:#6b7d80;opacity:1}
+
+/* --- Buttons -------------------------------------------------------------- */
+button{
+  font:700 13.5px "Noto Sans Bengali",system-ui,-apple-system,"Segoe UI",sans-serif;
+  letter-spacing:.01em;border-radius:var(--radius-sm);
+  background:linear-gradient(180deg,var(--green-700),var(--green-800));color:#fff;
+  box-shadow:var(--shadow-sm);
+  transition:background .18s ease,box-shadow .18s ease,transform .18s ease,border-color .18s ease;
+}
+button:hover:not(:disabled){
+  background:linear-gradient(180deg,var(--green-600),var(--green-700));
+  box-shadow:0 8px 22px rgba(12,74,56,.22);transform:translateY(-1px);
+}
+button:active:not(:disabled){transform:translateY(0);box-shadow:var(--shadow-sm)}
+button:disabled{opacity:.55;cursor:wait;transform:none;box-shadow:none}
+.ghost{
+  background:#fff;color:var(--green-800);border:1px solid #bcd2c4;box-shadow:none;
+}
+.ghost:hover:not(:disabled){
+  background:var(--mint-soft);color:var(--green-800);
+  border-color:var(--green-600);box-shadow:var(--shadow-sm);
+}
+#run-verification{padding:10px 15px}
+#save-case{min-width:170px;padding:13px 22px}
+
+/* --- Stats cards ---------------------------------------------------------- */
+.stats article{
+  border:1px solid var(--line);border-top:3px solid var(--green-700);
+  border-radius:var(--radius);box-shadow:var(--shadow-sm);min-width:0;
+}
+.stats article:nth-child(2){border-top-color:var(--amber)}
+.stats article:nth-child(3){border-top-color:#0e6b6b}
+.stats article:nth-child(4){border-top-color:var(--green-600)}
+.stats span{
+  font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);
+}
+.stats strong{
+  font-size:32px;line-height:1.1;color:var(--deep);letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;
+}
+
+/* --- Queue / detail panels ------------------------------------------------ */
+.workspace{grid-template-columns:minmax(280px,.8fr) minmax(0,1.5fr)}
+.queue,.detail{
+  border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);min-width:0;
+}
+.section-head{flex-wrap:wrap;align-items:flex-start}
+.section-head h2,.detail h2{color:var(--deep)}
+.section-head p{font-size:12.5px}
+.section-head>div:last-child{
+  display:flex;flex-wrap:wrap;gap:8px;flex:1 1 240px;min-width:0;justify-content:flex-end;
+}
+.filter{flex:1 1 150px;min-width:0;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.filter input,.filter select{
+  width:100%;min-width:0;padding:9px 11px;font-size:14px;font-weight:400;
+  letter-spacing:normal;text-transform:none;
+}
+#retention-result{flex-basis:100%;margin:0}
+#retention-result:not(:empty){
+  background:var(--amber-soft);border:1px solid #ecd9b8;border-left:4px solid var(--amber);
+  border-radius:8px;padding:9px 12px;color:var(--amber-dark);font-size:12.5px;line-height:1.55;
+}
+
+/* --- Case queue cards (status text in span; bar + tint reinforce it) ------ */
+.case{
+  position:relative;background:#fff;color:var(--ink);box-shadow:none;font-weight:400;
+  border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:13px 14px 13px 18px;
+  transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.case::before{
+  content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;
+  border-radius:999px;background:transparent;transition:background .18s ease;
+}
+.case:hover:not(:disabled){
+  background:#f7fbf8;border-color:var(--green-600);transform:none;box-shadow:var(--shadow-sm);
+}
+.case:hover::before{background:#bcdcc9}
+.case.active{background:var(--mint-soft);border-color:var(--green-700)}
+.case.active::before{background:var(--green-700)}
+.case.active strong{color:var(--deep)}
+.case strong{font-size:14px;overflow-wrap:anywhere}
+.case span{font-size:12px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+
+/* --- Detail fields -------------------------------------------------------- */
+.detail .eyebrow{color:var(--amber-dark)}
+.detail h2{font-size:24px;line-height:1.25;margin:6px 0 4px;overflow-wrap:anywhere}
+.field{margin:18px 0;min-width:0}
+.field label{
+  font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+}
+.field p{font-size:14.5px;line-height:1.65;overflow-wrap:anywhere}
+.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.notice{
+  background:var(--amber-soft);border:1px solid #ecd9b8;border-left:4px solid var(--amber);
+  color:var(--amber-dark);border-radius:var(--radius-sm);
+  padding:12px 14px;font-size:13px;line-height:1.6;margin-top:14px;
+}
+#evidence-list,#audit-list,#verification-results{margin-top:2px}
+#verification-results p{margin:8px 0;line-height:1.6}
+
+/* --- Evidence / audit / finding rows -------------------------------------- */
+.evidence-row,.audit-row{
+  padding:12px 10px;margin:0 -10px;border-bottom:1px solid var(--line);
+  border-radius:8px;transition:background .18s ease;
+}
+.evidence-row:hover,.audit-row:hover{background:var(--mint-soft)}
+.evidence-row strong,.audit-row strong{font-size:13px;color:var(--ink);overflow-wrap:anywhere}
+.evidence-row span,.audit-row span,.audit-row small{font-size:12px;line-height:1.55;color:var(--muted)}
+.audit-row p{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.evidence-download{
+  font-size:13px;color:var(--green-800);padding:3px 6px;margin-left:-6px;border-radius:6px;
+  transition:background .18s ease,color .18s ease;
+}
+.evidence-download:hover{background:var(--mint);color:var(--green-800)}
+.evidence-locked{
+  width:max-content;font-size:12px;color:var(--muted);
+  border:1px dashed #b9c8be;background:var(--paper);border-radius:999px;padding:3px 10px;
+}
+.evidence-delete,.evidence-rescan{
+  justify-self:start;width:max-content;padding:7px 12px;font-size:12px;border-radius:8px;
+  box-shadow:none;margin-top:5px;
+}
+.evidence-delete{background:#fff;color:#8a2420;border:1px solid #e0b3af}
+.evidence-delete:hover:not(:disabled){
+  background:#fdf0ef;color:#8a2420;border-color:#8a2420;box-shadow:none;transform:none;
+}
+.evidence-rescan{background:var(--mint-soft);color:var(--green-800);border:1px solid #bcdcc9}
+.evidence-rescan:hover:not(:disabled){
+  background:var(--mint);color:var(--green-800);border-color:var(--green-600);
+  box-shadow:none;transform:none;
+}
+
+/* --- Human finding review ------------------------------------------------- */
+.finding-review{
+  border:1px dashed #a9c6b4;background:#f7fbf8;border-radius:var(--radius-sm);
+  padding:12px;margin-top:10px;gap:10px;
+}
+.finding-review label{font-size:13px;font-weight:600;color:var(--ink);flex-wrap:wrap;min-width:0}
+.finding-review select,.finding-review input{padding:8px 10px;font-size:13px;border-radius:8px;min-width:0}
+.finding-review input{flex:1 1 170px}
+.finding-save{padding:9px 14px;font-size:12.5px}
+
+/* --- Publication approval ------------------------------------------------- */
+#publication-approval{
+  background:var(--mint-soft);border:1px solid #bcdcc9;border-left:4px solid var(--green-700);
+  border-radius:var(--radius-sm);padding:16px;margin-top:18px;
+}
+#publication-approval:empty{display:none}
+#publication-approval .check{
+  font-size:14px;line-height:1.65;color:var(--ink);cursor:pointer;
+  padding:10px;border-radius:8px;transition:background .18s ease;
+}
+#publication-approval .check:hover{background:rgba(255,255,255,.7)}
+#publication-approval .check input{
+  width:20px;height:20px;flex:none;margin-top:2px;cursor:pointer;accent-color:var(--green-700);
+}
+#publication-approval .meta{font-size:13px;margin:10px 0 0}
+
+/* --- Save result (role=status; may hold the unmet-requirements list) ------ */
+#save-result{margin-top:14px}
+#save-result:not(:empty){
+  background:var(--mint-soft);border:1px solid #bcdcc9;border-left:4px solid var(--green-700);
+  border-radius:var(--radius-sm);padding:12px 15px;
+  color:var(--ink);font-size:13.5px;line-height:1.6;
+}
+#save-result p{margin:0 0 4px;font-weight:700;color:var(--deep)}
+#save-result ul{margin:6px 0 0;padding-left:20px}
+#save-result li{margin:3px 0}
+
+/* --- Empty states, actions, footer ---------------------------------------- */
+.empty{
+  border:1.5px dashed #b9cdbf;background:#f8fbf9;border-radius:var(--radius-sm);
+  color:var(--muted);font-size:13.5px;line-height:1.6;padding:28px 16px;
+}
+.empty.large{padding:72px 24px}
+.actions{gap:10px}
+footer{color:var(--muted);font-size:12px;line-height:1.6;padding:24px 18px}
+
+/* --- Focus: one strong ring everywhere ------------------------------------ */
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:4px}
+.case:focus-visible,.login-card input:focus-visible,.detail textarea:focus-visible,
+.detail select:focus-visible,.filter input:focus-visible,.filter select:focus-visible{
+  outline:3px solid var(--amber);outline-offset:2px;
+}
+
+/* --- Responsive ------------------------------------------------------------ */
+@media(max-width:800px){
+  .workspace{grid-template-columns:minmax(0,1fr)}
+  .queue{min-height:0}
+  .section-head>div:last-child{justify-content:flex-start}
+}
+@media(max-width:480px){
+  .top{position:static;padding-left:16px;padding-right:16px}
+  .secure{font-size:12px;padding:6px 10px}
+  .login-card{padding:26px 20px}
+  .login-card h1{font-size:28px}
+  .welcome h1{font-size:28px}
+  .stats{gap:10px}
+  .stats article{padding:14px}
+  .stats strong{font-size:26px}
+  .queue,.detail{padding:16px}
+  .filter{flex:1 1 100%}
+  .section-head>div:last-child .ghost{flex:1 1 auto;padding:10px 12px}
+  .finding-review label,.finding-review input{flex:1 1 100%}
+  .finding-review select{flex:1 1 auto}
+  .actions button{flex:1 1 auto}
+  #save-case{min-width:0}
+  .empty.large{padding:48px 18px}
+}
+
+/* --- Motion & forced colours ---------------------------------------------- */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+  button:hover:not(:disabled){transform:none}
+}
+@media(forced-colors:active){
+  .top,.login-card,.queue,.detail,.stats article,.case,.empty,.notice,.finding-review,
+  #publication-approval,#save-result:not(:empty),#retention-result:not(:empty){
+    border:1px solid CanvasText;
+  }
+  button,.ghost,.evidence-delete,.evidence-rescan{border:1px solid ButtonText}
+  .case.active{outline:2px solid Highlight;outline-offset:-2px}
+  .secure i{background:Highlight;box-shadow:none}
+  :focus-visible{outline-color:Highlight}
+}
