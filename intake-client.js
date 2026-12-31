@@ -22,7 +22,7 @@
     ["other", "অন্যান্য", "Other"]
   ];
 
-  const LIMITS = { titleMin: 8, titleMax: 180, descriptionMin: 30, descriptionMax: 12000, locationMax: 240, nameMax: 120, emailMax: 254, phoneMax: 40 };
+  const LIMITS = { titleMin: 8, titleMax: 180, descriptionMin: 30, descriptionMax: 12000, locationMax: 240, upazilaAreaMax: 120, nameMax: 120, emailMax: 254, phoneMax: 40 };
   const CATEGORY_SET = new Set(CATEGORIES.map(([value]) => value));
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -36,6 +36,8 @@
     description_too_long: ["বিবরণ ১২,০০০ অক্ষরের মধ্যে রাখুন।", "Keep the description under 12,000 characters."],
     date_invalid: ["তারিখটি সঠিক নয়।", "That date is not valid."],
     date_future: ["ভবিষ্যতের তারিখ দেওয়া যাবে না।", "The date cannot be in the future."],
+    geography_invalid: ["বিভাগ ও জেলা দুটোই বেছে নিন, অথবা দুটোই খালি রাখুন। জেলাটি নির্বাচিত বিভাগের হতে হবে।", "Choose both division and district, or leave both empty. The district must belong to the chosen division."],
+    upazila_too_long: ["উপজেলা/এলাকার নাম আরও সংক্ষিপ্ত করুন।", "Shorten the upazila/area."],
     location_too_long: ["স্থানের বিবরণ আরও সংক্ষিপ্ত করুন।", "Shorten the location."],
     name_too_long: ["নাম আরও সংক্ষিপ্ত করুন।", "Shorten the name."],
     email_invalid: ["ইমেইল ঠিকানাটি সঠিক নয়।", "That email address is not valid."],
@@ -95,6 +97,9 @@
     const title = clean(values.title);
     const description = clean(values.description);
     const location = clean(values.location);
+    const division = clean(values.division);
+    const district = clean(values.district);
+    const upazilaArea = clean(values.upazilaArea);
     const incidentDate = clean(values.incidentDate);
     const name = clean(values.name);
     const email = clean(values.email);
@@ -112,6 +117,8 @@
     if (incidentDate && !validDate(incidentDate)) errors.incidentDate = "date_invalid";
     else if (incidentDate && incidentDate > (options.today || todayUtc())) errors.incidentDate = "date_future";
     if (location.length > LIMITS.locationMax) errors.location = "location_too_long";
+    if (Boolean(division) !== Boolean(district)) errors.district = "geography_invalid";
+    if (upazilaArea.length > LIMITS.upazilaAreaMax) errors.upazilaArea = "upazila_too_long";
     if (name.length > LIMITS.nameMax) errors.name = "name_too_long";
     if (email && !EMAIL_PATTERN.test(email)) errors.email = "email_invalid";
     else if (email.length > LIMITS.emailMax) errors.email = "email_invalid";
@@ -133,6 +140,9 @@
       title: clean(values.title),
       description: clean(values.description),
       location: clean(values.location) || null,
+      division: clean(values.division) || null,
+      district: clean(values.district) || null,
+      upazilaArea: clean(values.upazilaArea) || null,
       incidentDate: clean(values.incidentDate) || null,
       anonymous: !shareContact,
       contactConsent: shareContact,
