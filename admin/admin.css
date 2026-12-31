@@ -338,3 +338,40 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;padding:24px 18px}
 /* Logo mark (admin/logo.svg) replaces the letter tile */
 img.mark{background:none; box-shadow:none; object-fit:contain; flex:none}
 @media(forced-colors:active){img.mark{border:1px solid ButtonText}}
+
+/* ---- Simple admin: Approve / Delete, dialogs, settings ---- */
+.case-card{border:1px solid var(--line);border-radius:14px;padding:10px;background:#fff;display:grid;gap:10px}
+.case-card.active{border-color:var(--green-700);background:var(--mint-soft)}
+.case-card .case{border:0;padding:4px;background:transparent}
+.badge{display:inline-block;width:max-content;padding:3px 10px;border-radius:999px;background:var(--mint);color:var(--green-800);font-weight:700}
+.action-bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:sticky;bottom:0;background:#fff;padding:8px 0;z-index:5}
+.case-card .action-bar{position:static;padding:0;background:transparent}
+.big-btn{min-height:56px;font-size:16px;border-radius:12px;padding:14px 16px}
+.big-btn.approve{background:linear-gradient(180deg,var(--green-600),var(--green-800));color:#fff}
+.big-btn.delete{background:#fff;color:#8a2420;border:2px solid #d8a7a3;box-shadow:none}
+.big-btn.delete:hover:not(:disabled){background:#fdf0ef;border-color:#8a2420}
+.big-btn.published{background:var(--mint);color:var(--green-800);cursor:default}
+.big-btn:disabled{opacity:.5;cursor:not-allowed}
+.more-options{margin-top:22px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfcfb}
+.more-options>summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center}
+.settings{margin-bottom:22px;border:1px solid var(--line);border-radius:14px;padding:14px 18px;background:#fff}
+.settings>summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.settings form{display:grid;gap:8px;align-content:start}
+.settings label{font-size:13px;font-weight:700}
+.settings input{border:1px solid #c8d6cc;border-radius:10px;padding:12px 14px;font:inherit;min-height:48px}
+.settings button{min-height:52px}
+.wide{width:100%;margin-top:12px;min-height:52px}
+#forgot-form,#reset-form{display:grid;gap:10px;margin-top:16px}
+#forgot-form label,#reset-form label{font-size:13px;font-weight:700}
+#forgot-form input,#reset-form input{border:1px solid #c8d6cc;border-radius:10px;padding:12px 14px;font:inherit;min-height:52px}
+#action-dialog{border:1px solid var(--line);border-radius:18px;padding:24px;max-width:min(560px,calc(100vw - 32px));width:100%;box-shadow:var(--shadow)}
+#action-dialog::backdrop{background:rgba(12,43,51,.55)}
+#action-dialog form{display:grid;gap:12px}
+#action-dialog label{font-size:14px;font-weight:700}
+#action-dialog textarea,#action-dialog input[type="text"]{border:1px solid #c8d6cc;border-radius:10px;padding:12px 14px;font:inherit;width:100%}
+#action-dialog .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.6}
+#action-dialog .check input{width:24px;height:24px;flex:none;margin-top:2px}
+.dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.settings-grid{grid-template-columns:1fr}.dialog-actions{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.big-btn{transition:none}}

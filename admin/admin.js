@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s);const NETLIFY_ADMIN=window.HAIMECHAR_NETLIFY_ADMIN===true;if(NETLIFY_ADMIN){const retention=$("#retention-run");if(retention)retention.hidden=true;}let selected=null,cases=[];async function api(path,options={}){const response=await fetch(path,{credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});let data={};try{data=await response.json()}catch{}if(!response.ok){const error=new Error(data.error||"Request failed");error.data=data;throw error}return data}function showDashboard(){$("#login-view").hidden=true;$("#dashboard-view").hidden=false;loadCases()}function showLogin(){$("#login-view").hidden=false;$("#dashboard-view").hidden=true}function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}async function checkSession(){try{const r=await api("/api/auth/session");if(r.authenticated)showDashboard();else showLogin()}catch{showLogin()}}$("#login-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("#login-button");b.disabled=true;$("#login-error").textContent="";try{await api("/api/auth/login",{method:"POST",body:JSON.stringify({email:$("#email").value,password:$("#password").value})});$("#password").value="";showDashboard()}catch(err){$("#login-error").textContent=err.message}finally{b.disabled=false}});$("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"})}finally{showLogin()}});$("#refresh").addEventListener("click",loadCases);async function loadCases(){const list=$("#case-list");list.innerHTML='<div class="empty">Loading secure queue…</div>';try{const r=await api("/api/reports");cases=r.reports||[];$("#total").textContent=r.stats.total;$("#received").textContent=r.stats.received;$("#reviewing").textContent=r.stats.reviewing;$("#verified").textContent=r.stats.verified;if(!cases.length){list.innerHTML='<div class="empty">No submissions have been received.</div>';$("#case-detail").innerHTML='<div class="empty large">The private queue is currently empty.</div>';return}list.innerHTML=cases.map(c=>'<button class="case '+(selected===c.id?'active':'')+'" data-id="'+safe(c.id)+'"><strong>'+safe(c.title)+'</strong><span>'+safe(c.reference_code)+' · '+safe(c.category)+' · '+safe(c.status)+(geoLabel(c)?' · '+safe(geoLabel(c)):'')+'</span></button>').join("");list.querySelectorAll("[data-id]").forEach(b=>b.addEventListener("click",()=>renderCase(cases.find(c=>c.id===b.dataset.id))))}catch(e){list.innerHTML='<div class="empty">'+safe(e.message)+'</div>'}}function renderCase(c){if(!c)return;selected=c.id;$("#case-list").querySelectorAll(".case").forEach(b=>b.classList.toggle("active",b.dataset.id===c.id));$("#case-detail").innerHTML='<div class="eyebrow">CONFIDENTIAL CASE · '+safe(c.reference_code)+'</div><h2>'+safe(c.title)+'</h2><p class="meta">Submitted '+safe(new Date(c.submitted_at).toLocaleString())+' · '+safe(c.category)+'</p><div class="notice">Confidential information: do not disclose reporter details without a lawful and documented reason.</div><div class="field"><label>DESCRIPTION</label><p>'+safe(c.description)+'</p></div><div class="two"><div class="field"><label>LOCATION</label><p>'+safe([c.location_text,geoLabel(c)].filter(Boolean).join(' — ')||"Not provided")+'</p></div><div class="field"><label>INCIDENT DATE</label><p>'+safe(c.incident_date||"Not provided")+'</p></div></div><div class="two"><div class="field"><label>REPORTER NAME</label><p>'+safe(c.submitter_name||"Not provided")+'</p></div><div class="field"><label>ANONYMOUS</label><p>'+(c.is_anonymous?"Yes":"No")+'</p></div></div><div class="two"><div class="field"><label>EMAIL</label><p>'+safe(c.contact_email||"Not provided")+'</p></div><div class="field"><label>PHONE</label><p>'+safe(c.contact_phone||"Not provided")+'</p></div></div><div class="field"><label>PUBLICATION CONSENT</label><p>'+(c.publication_consent?"Granted":"Not granted")+'</p></div><div class="field"><label>ATTACHED EVIDENCE (METADATA ONLY)</label><div id="evidence-list" class="meta">Loading attachment details…</div></div><div class="field"><label>AI-ASSISTED VERIFICATION (PRIVATE · HUMAN REVIEW REQUIRED)</label><button type="button" id="run-verification">Run verification checks</button><div id="verification-results" class="meta">No verification run loaded.</div></div><div class="field"><label>CASE ACTIVITY</label><div id="audit-list" class="meta">Loading audit history…</div></div><div class="two"><div class="field"><label>CASE STATUS</label><select id="case-status"><option>received</option><option>under_review</option><option>verification</option><option>referred</option><option>resolved</option><option>rejected</option></select></div><div class="field"><label>VERIFICATION</label><select id="verification"><option>unverified</option><option>in_progress</option><option>verified</option><option>not_verified</option></select></div></div><div class="field"><label>PRIVATE REVIEW NOTE (NEVER PUBLISHED)</label><textarea id="review-note" rows="3" maxlength="2000" placeholder="Internal note for the case audit trail."></textarea></div><div class="field"><label>PUBLIC SUMMARY (ONLY IF CONSENTED AND VERIFIED)</label><textarea id="summary" rows="4" maxlength="2000" placeholder="Neutral, evidence-based summary. No personal data."></textarea></div><div id="publication-approval"></div><div class="actions"><button id="save-case">Save review</button></div><div class="meta" id="save-result" role="status" aria-live="polite"></div>';renderPublicationApproval(c);$("#case-status").value=c.status;$("#verification").value=c.verification_status;$("#summary").value=c.public_summary||"";$("#review-note").value="";$("#save-case").addEventListener("click",()=>saveCase(c));$("#run-verification").addEventListener("click",()=>runVerification(c));loadCaseDetails(c);loadVerification(c)}async function saveCase(c){const b=$("#save-case");b.disabled=true;$("#save-result").textContent="Saving…";try{const result=await api("/api/report-update",{method:"POST",body:JSON.stringify({id:c.id,status:$("#case-status").value,verificationStatus:$("#verification").value,publicSummary:$("#summary").value,reviewNote:$("#review-note").value,approvePublication:$("#approve-publication")?.checked===true,publicationChecks:$("#approve-publication")?.checked===true})});showSaveResult(result);await loadCases();await loadCaseDetails(c)}catch(e){showSaveResult(e.data,e.message)}finally{b.disabled=false}}async function loadCaseDetails(c){const evidence=$("#evidence-list"),audit=$("#audit-list");if(!evidence||!audit)return;try{const d=await api("/api/reports?id="+encodeURIComponent(c.id));if(NETLIFY_ADMIN){
+const $=s=>document.querySelector(s);const NETLIFY_ADMIN=window.HAIMECHAR_NETLIFY_ADMIN===true;if(NETLIFY_ADMIN){const retention=$("#retention-run");if(retention)retention.hidden=true;}let selected=null,cases=[];async function api(path,options={}){const response=await fetch(path,{credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});let data={};try{data=await response.json()}catch{}if(!response.ok){const error=new Error(data.error||"Request failed");error.data=data;throw error}return data}function showDashboard(){$("#login-view").hidden=true;$("#dashboard-view").hidden=false;loadCases()}function showLogin(){$("#login-view").hidden=false;$("#dashboard-view").hidden=true}function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}async function checkSession(){try{const r=await api("/api/auth/session");if(r.authenticated)showDashboard();else showLogin()}catch{showLogin()}}$("#login-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("#login-button");b.disabled=true;$("#login-error").textContent="";try{await api("/api/auth/login",{method:"POST",body:JSON.stringify({email:$("#email").value,password:$("#password").value})});$("#password").value="";showDashboard()}catch(err){$("#login-error").textContent=err.message}finally{b.disabled=false}});$("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"})}finally{showLogin()}});$("#refresh").addEventListener("click",loadCases);async function loadCases(){const list=$("#case-list");list.innerHTML='<div class="empty">Loading secure queue…</div>';try{const r=await api("/api/reports");cases=r.reports||[];$("#total").textContent=r.stats.total;$("#received").textContent=r.stats.received;$("#reviewing").textContent=r.stats.reviewing;$("#verified").textContent=r.stats.verified;if(!cases.length){list.innerHTML='<div class="empty">No submissions have been received.</div>';$("#case-detail").innerHTML='<div class="empty large">The private queue is currently empty.</div>';return}list.innerHTML=cases.map(caseCard).join("");wireCaseList(list)}catch(e){list.innerHTML='<div class="empty">'+safe(e.message)+'</div>'}}function renderCase(c){if(!c)return;selected=c.id;$("#case-list").querySelectorAll(".case").forEach(b=>b.classList.toggle("active",b.dataset.id===c.id));$("#case-detail").innerHTML='<div class="eyebrow">CONFIDENTIAL CASE · '+safe(c.reference_code)+'</div><h2>'+safe(c.title)+'</h2><p class="meta">Submitted '+safe(new Date(c.submitted_at).toLocaleString())+' · '+safe(c.category)+'</p><div class="notice">Confidential information: do not disclose reporter details without a lawful and documented reason.</div><div class="field"><label>DESCRIPTION</label><p>'+safe(c.description)+'</p></div><div class="two"><div class="field"><label>LOCATION</label><p>'+safe([c.location_text,geoLabel(c)].filter(Boolean).join(' — ')||"Not provided")+'</p></div><div class="field"><label>INCIDENT DATE</label><p>'+safe(c.incident_date||"Not provided")+'</p></div></div><div class="two"><div class="field"><label>REPORTER NAME</label><p>'+safe(c.submitter_name||"Not provided")+'</p></div><div class="field"><label>ANONYMOUS</label><p>'+(c.is_anonymous?"Yes":"No")+'</p></div></div><div class="two"><div class="field"><label>EMAIL</label><p>'+safe(c.contact_email||"Not provided")+'</p></div><div class="field"><label>PHONE</label><p>'+safe(c.contact_phone||"Not provided")+'</p></div></div><div class="field"><label>PUBLICATION CONSENT</label><p>'+(c.publication_consent?"Granted":"Not granted")+'</p></div><div class="field"><label>ATTACHED EVIDENCE (METADATA ONLY)</label><div id="evidence-list" class="meta">Loading attachment details…</div></div><div class="field"><label>AI-ASSISTED VERIFICATION (PRIVATE · HUMAN REVIEW REQUIRED)</label><button type="button" id="run-verification">Run verification checks</button><div id="verification-results" class="meta">No verification run loaded.</div></div><div class="field"><label>CASE ACTIVITY</label><div id="audit-list" class="meta">Loading audit history…</div></div><div class="two"><div class="field"><label>CASE STATUS</label><select id="case-status"><option>received</option><option>under_review</option><option>verification</option><option>referred</option><option>resolved</option><option>rejected</option></select></div><div class="field"><label>VERIFICATION</label><select id="verification"><option>unverified</option><option>in_progress</option><option>verified</option><option>not_verified</option></select></div></div><div class="field"><label>PRIVATE REVIEW NOTE (NEVER PUBLISHED)</label><textarea id="review-note" rows="3" maxlength="2000" placeholder="Internal note for the case audit trail."></textarea></div><div class="field"><label>PUBLIC SUMMARY (ONLY IF CONSENTED AND VERIFIED)</label><textarea id="summary" rows="4" maxlength="2000" placeholder="Neutral, evidence-based summary. No personal data."></textarea></div><div id="publication-approval"></div><div class="actions"><button id="save-case">Save review</button></div><div class="meta" id="save-result" role="status" aria-live="polite"></div>';renderPublicationApproval(c);organizeDetail(c);wireActionBar($("#case-detail"),c);$("#case-status").value=c.status;$("#verification").value=c.verification_status;$("#summary").value=c.public_summary||"";$("#review-note").value="";$("#save-case").addEventListener("click",()=>saveCase(c));$("#run-verification").addEventListener("click",()=>runVerification(c));loadCaseDetails(c);loadVerification(c)}async function saveCase(c){const b=$("#save-case");b.disabled=true;$("#save-result").textContent="Saving…";try{const result=await api("/api/report-update",{method:"POST",body:JSON.stringify({id:c.id,status:$("#case-status").value,verificationStatus:$("#verification").value,publicSummary:$("#summary").value,reviewNote:$("#review-note").value,approvePublication:$("#approve-publication")?.checked===true,publicationChecks:$("#approve-publication")?.checked===true})});showSaveResult(result);await loadCases();await loadCaseDetails(c)}catch(e){showSaveResult(e.data,e.message)}finally{b.disabled=false}}async function loadCaseDetails(c){const evidence=$("#evidence-list"),audit=$("#audit-list");if(!evidence||!audit)return;try{const d=await api("/api/reports?id="+encodeURIComponent(c.id));if(NETLIFY_ADMIN){
 evidence.innerHTML=d.evidence.length?d.evidence.map(x=>'<div class="meta evidence-row"><strong>'+safe(x.original_filename||"Unnamed file")+'</strong><span>'+safe(x.content_type||"Unknown type")+' · '+safe(x.size_bytes||"—")+' bytes · '+safe(x.scan_status)+'</span></div>').join(""):'<div class="meta">No evidence files attached.</div>';
 }else{
 evidence.innerHTML=d.evidence.length?d.evidence.map(x=>{const download=x.scan_status==="clean"?'<a class="evidence-download" href="/api/evidence-download?id='+encodeURIComponent(x.id)+'" rel="noopener noreferrer">Download securely</a>':'<span class="evidence-locked">Unavailable until clean scan</span>';const rescan=x.scan_status==="pending"?'<button type="button" class="evidence-rescan" data-evidence-rescan="'+safe(x.id)+'">Rescan pending file</button>':'';return '<div class="meta evidence-row"><strong>'+safe(x.original_filename||"Unnamed file")+'</strong><span>'+safe(x.content_type||"Unknown type")+' · '+safe(x.size_bytes||"—")+' bytes · '+safe(x.scan_status)+'</span>'+download+' '+rescan+' <button type="button" class="evidence-delete" data-evidence-delete="'+safe(x.id)+'">Delete evidence…</button></div>'}).join(""):'<div class="meta">No evidence files attached.</div>';evidence.querySelectorAll("[data-evidence-delete]").forEach(button=>button.addEventListener("click",()=>deleteEvidence(button.dataset.evidenceDelete,c)));evidence.querySelectorAll("[data-evidence-rescan]").forEach(button=>button.addEventListener("click",()=>rescanEvidence(button.dataset.evidenceRescan,c)));
@@ -89,8 +89,8 @@ function renderCaseList(){
   $("#total").textContent=String(cases.length);
   if(!cases.length){list.innerHTML='<div class="empty">No submissions have been received.</div>';return}
   if(!visible.length){list.innerHTML='<div class="empty">No cases match this search.</div>';return}
-  list.innerHTML=visible.map(c=>'<button class="case '+(selected===c.id?'active':'')+'" data-id="'+safe(c.id)+'"><strong>'+safe(c.title)+'</strong><span>'+safe(c.reference_code)+' · '+safe(c.category)+' · '+safe(c.status)+(Number(c.open_findings)>0?' · '+safe(c.open_findings)+' unreviewed suggestion(s)':'')+'</span></button>').join("");
-  list.querySelectorAll("[data-id]").forEach(b=>b.addEventListener("click",()=>renderCase(cases.find(c=>c.id===b.dataset.id))));
+  list.innerHTML=visible.map(caseCard).join("");
+  wireCaseList(list);
 }
 ["#case-search","#case-status-filter"].forEach(selector=>{const el=$(selector);if(el)el.addEventListener(selector==="#case-search"?"input":"change",renderCaseList)});
 const _loadCases=loadCases;
@@ -111,7 +111,7 @@ function showSaveResult(result,fallback){
 function renderPublicationApproval(c){
   const box=$("#publication-approval");if(!box)return;
   if(!c.publication_consent){box.innerHTML='<p class="meta">The reporter did not consent to publication, so this case cannot be published.</p>';return}
-  box.innerHTML='<label class="check"><input type="checkbox" id="approve-publication"><span>Approve for public display. I confirm the facts were independently verified, the privacy and risk review is complete, the summary contains no personal data, and the concerned party was given an opportunity to respond.</span></label><p class="meta">Publication needs ALL of these in the same save: this box ticked (confirming verification, privacy review and right-of-reply handling), reporter consent to publication, verification status “verified”, a public summary of at least 20 characters, and case status under_review, verification, referred or resolved. If anything is missing, the save result lists what is still needed. Warning: saving again without this box ticked withdraws an earlier approval and unpublishes the case.</p>';
+  box.innerHTML='<label class="check"><input type="checkbox" id="approve-publication"><span>Approve for public display. I confirm the facts were independently verified, the privacy and risk review is complete, the summary contains no personal data, and the concerned party was given an opportunity to respond.</span></label><p class="meta">Publication needs ALL of these in the same save: this box ticked (confirming verification, privacy review and right-of-reply handling), reporter consent to publication, verification status “verified”, a public summary of at least 20 characters, and case status under_review, verification, referred or resolved. If anything is missing, the save result lists what is still needed. Saving again without this box ticked no longer unpublishes a published case; use “Unpublish” in More options to withdraw it.</p>';
 }
 
 /* ---- Human review of automated findings ---- */
@@ -132,3 +132,185 @@ function wireFindingReview(c){
 }
 const _loadVerification=loadVerification;
 loadVerification=async function(c){await _loadVerification(c);wireFindingReview(c)};
+
+
+/* ---- Simple admin: Approve / Delete ---- */
+const STATUS_LABELS={received:"Received · নতুন",under_review:"Under review · পর্যালোচনায়",verification:"Verification · যাচাই",referred:"Referred · পাঠানো হয়েছে",resolved:"Resolved · সমাধান",rejected:"Rejected · গ্রহণ করা হয়নি"};
+function isPublished(c){return Boolean(c.public_approved_at)}
+function approveButton(c){
+  if(isPublished(c))return '<button type="button" class="big-btn published" disabled>✓ Published · প্রকাশিত</button>';
+  if(!c.publication_consent)return '<button type="button" class="big-btn approve" disabled title="The reporter did not consent to publication">✅ অনুমোদন · Approve</button>';
+  return '<button type="button" class="big-btn approve" data-approve="'+safe(c.id)+'">✅ অনুমোদন · Approve</button>';
+}
+function actionBar(c){
+  const consentNote=!c.publication_consent&&!isPublished(c)
+    ?'<p class="meta">Approve is off: the reporter did not consent to publication.</p>':'';
+  return '<div class="action-bar">'+approveButton(c)
+    +'<button type="button" class="big-btn delete" data-delete="'+safe(c.id)+'">🗑 মুছুন · Delete</button>'
+    +'</div>'+consentNote+'<div class="meta" data-action-result role="status" aria-live="polite"></div>';
+}
+function caseCard(c){
+  const when=new Date(c.submitted_at).toLocaleDateString();
+  return '<article class="case-card '+(selected===c.id?'active':'')+'">'
+    +'<button class="case" data-id="'+safe(c.id)+'"><strong>'+safe(c.title)+'</strong>'
+    +'<span>'+safe(c.reference_code)+' · '+safe(c.category)+' · '+when+'</span>'
+    +'<span>'+(geoLabel(c)?safe(geoLabel(c))+' · ':'')+'📎 '+safe(c.evidence_count||0)+' evidence</span>'
+    +'<span class="badge">'+safe(STATUS_LABELS[c.status]||c.status)+(isPublished(c)?' · ✓ Published':'')+'</span></button>'
+    +actionBar(c)+'</article>';
+}
+function wireCaseList(list){
+  list.querySelectorAll("[data-id]").forEach(b=>b.addEventListener("click",()=>renderCase(cases.find(c=>c.id===b.dataset.id))));
+  list.querySelectorAll(".case-card").forEach(card=>{
+    const id=card.querySelector("[data-id]")?.dataset.id;
+    const c=cases.find(x=>x.id===id);if(c)wireActionBar(card,c);
+  });
+}
+function wireActionBar(root,c){
+  root.querySelector("[data-approve]")?.addEventListener("click",()=>openApproveDialog(c));
+  root.querySelector("[data-delete]")?.addEventListener("click",()=>openDeleteDialog(c));
+}
+function organizeDetail(c){
+  const detail=$("#case-detail");if(!detail||detail.querySelector("#more-options"))return;
+  const details=document.createElement("details");
+  details.id="more-options";details.className="more-options";
+  details.innerHTML="<summary>আরও অপশন · More options — status, verification, notes, unpublish</summary>";
+  const move=[];
+  detail.querySelectorAll(".two").forEach(el=>{if(!el.querySelector("#case-status"))move.push(el)});
+  ["#run-verification","#audit-list","#review-note","#summary"].forEach(sel=>{
+    const el=detail.querySelector(sel)?.closest(".field");if(el)move.push(el);
+  });
+  const statusTwo=detail.querySelector("#case-status")?.closest(".two");if(statusTwo)move.push(statusTwo);
+  ["#publication-approval",".actions","#save-result"].forEach(sel=>{
+    const el=detail.querySelector(sel);if(el)move.push(el);
+  });
+  move.forEach(el=>details.append(el));
+  if(isPublished(c)){
+    const un=document.createElement("div");un.className="actions";
+    un.innerHTML='<button type="button" class="ghost" id="unpublish-case">প্রকাশনা তুলে নিন · Unpublish</button>';
+    details.append(un);
+    un.querySelector("#unpublish-case").addEventListener("click",async()=>{
+      if(!window.confirm("Withdraw this case from public display? The case itself stays."))return;
+      try{const r=await api("/api/report-update",{method:"POST",body:JSON.stringify({action:"unpublish",id:c.id})});
+        window.alert(r.message);await loadCases();renderCase(cases.find(x=>x.id===c.id)||c);
+      }catch(e){window.alert(e.message)}
+    });
+  }
+  detail.append(details);
+}
+function summaryDraft(c){
+  if(c.public_summary&&c.public_summary.trim().length>=20)return c.public_summary.trim();
+  const text=String(c.description||"").replace(/\s+/g," ").trim();
+  const draft=(String(c.title||"").trim()+". "+text).slice(0,600).trim();
+  return draft.length>=20?draft:(draft+" — reported by a citizen for public review.").slice(0,600);
+}
+function openDialog(html){
+  const dialog=$("#action-dialog");dialog.innerHTML=html;
+  dialog.querySelector("[data-close]")?.addEventListener("click",()=>dialog.close());
+  if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+  return dialog;
+}
+function openApproveDialog(c){
+  const dialog=openDialog('<form method="dialog" id="approve-form">'
+    +'<h2 id="dialog-title">✅ অনুমোদন · Approve &amp; publish</h2>'
+    +'<p class="meta">'+safe(c.reference_code)+' · '+safe(c.title)+'</p>'
+    +'<label for="approve-summary">Public summary (shown to everyone — edit it, no personal data)</label>'
+    +'<textarea id="approve-summary" rows="5" maxlength="2000" required></textarea>'
+    +'<p class="meta" id="approve-count" role="status"></p>'
+    +'<label class="check"><input type="checkbox" id="approve-attest" required><span>I confirm: I verified the facts, the privacy and risk review is complete, the summary contains no personal data, and the concerned party was given an opportunity to respond.</span></label>'
+    +'<div class="meta" id="approve-result" role="alert"></div>'
+    +'<div class="dialog-actions"><button type="button" class="ghost big-btn" data-close>বাতিল · Cancel</button>'
+    +'<button type="submit" class="big-btn approve" id="approve-submit">✅ প্রকাশ করুন · Publish now</button></div></form>');
+  const summary=dialog.querySelector("#approve-summary");
+  summary.value=summaryDraft(c);
+  const count=dialog.querySelector("#approve-count");
+  const update=()=>{count.textContent=summary.value.trim().length+" / 20 characters minimum";};
+  summary.addEventListener("input",update);update();
+  dialog.querySelector("#approve-form").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const button=dialog.querySelector("#approve-submit");button.disabled=true;
+    try{
+      const r=await api("/api/report-update",{method:"POST",body:JSON.stringify({
+        action:"approve",id:c.id,publicSummary:summary.value,attestation:true})});
+      dialog.close();window.alert(r.publicApproved?"✓ Published · প্রকাশিত হয়েছে":r.message);
+      await loadCases();const fresh=cases.find(x=>x.id===c.id);if(fresh)renderCase(fresh);
+    }catch(err){
+      dialog.querySelector("#approve-result").textContent=
+        err.data?.publicationUnmet?.join(" ")||err.message;button.disabled=false;
+    }
+  });
+}
+function openDeleteDialog(c){
+  const dialog=openDialog('<form method="dialog" id="delete-form">'
+    +'<h2 id="dialog-title">🗑 মুছুন · Delete case</h2>'
+    +'<p class="meta">'+safe(c.reference_code)+' · '+safe(c.title)+'</p>'
+    +'<p>This permanently deletes the report, its evidence files and its history. This cannot be undone.</p>'
+    +'<label class="check"><input type="checkbox" id="delete-understand" required><span>I understand this permanently deletes the report and evidence.</span></label>'
+    +'<label for="delete-reference">Type the reference to confirm: <strong>'+safe(c.reference_code)+'</strong></label>'
+    +'<input id="delete-reference" type="text" autocomplete="off" required>'
+    +'<div class="meta" id="delete-result" role="alert"></div>'
+    +'<div class="dialog-actions"><button type="button" class="ghost big-btn" data-close>বাতিল · Cancel</button>'
+    +'<button type="submit" class="big-btn delete" id="delete-submit" disabled>🗑 স্থায়ীভাবে মুছুন · Delete permanently</button></div></form>');
+  const check=dialog.querySelector("#delete-understand");
+  const ref=dialog.querySelector("#delete-reference");
+  const button=dialog.querySelector("#delete-submit");
+  const update=()=>{button.disabled=!(check.checked&&ref.value.trim()===c.reference_code)};
+  check.addEventListener("change",update);ref.addEventListener("input",update);
+  dialog.querySelector("#delete-form").addEventListener("submit",async e=>{
+    e.preventDefault();button.disabled=true;
+    try{
+      const r=await api("/api/report-update",{method:"POST",body:JSON.stringify({
+        action:"delete",id:c.id,confirmReference:ref.value.trim()})});
+      dialog.close();window.alert(r.message);selected=null;
+      $("#case-detail").innerHTML='<div class="empty large">Select a case to review its details.</div>';
+      await loadCases();
+    }catch(err){dialog.querySelector("#delete-result").textContent=err.message;update()}
+  });
+}
+
+/* ---- Password help: forgot / reset / change / citizen reset ---- */
+$("#forgot-toggle")?.addEventListener("click",()=>{
+  const form=$("#forgot-form");form.hidden=!form.hidden;
+  if(!form.hidden)$("#forgot-email").focus();
+});
+$("#forgot-form")?.addEventListener("submit",async e=>{
+  e.preventDefault();const b=$("#forgot-button");b.disabled=true;
+  try{const r=await api("/api/auth/login",{method:"POST",body:JSON.stringify(
+    {action:"forgot",email:$("#forgot-email").value})});
+    $("#forgot-result").textContent=r.message;
+  }catch(err){$("#forgot-result").textContent=err.message}finally{b.disabled=false}
+});
+(function(){
+  const match=window.location.hash.match(/^#reset=([A-Za-z0-9_-]{43})$/);
+  if(!match)return;
+  history.replaceState(null,"",window.location.pathname);
+  const form=$("#reset-form");if(!form)return;
+  form.hidden=false;$("#login-form").hidden=true;$("#forgot-toggle").hidden=true;
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();
+    if($("#reset-password").value!==$("#reset-password-confirm").value){
+      $("#reset-result").textContent="Passwords do not match.";return;
+    }
+    const b=$("#reset-button");b.disabled=true;
+    try{const r=await api("/api/auth/login",{method:"POST",body:JSON.stringify(
+      {action:"reset",token:match[1],newPassword:$("#reset-password").value})});
+      $("#reset-result").textContent=r.message;
+      form.hidden=true;$("#login-form").hidden=false;$("#forgot-toggle").hidden=false;
+    }catch(err){$("#reset-result").textContent=err.message}finally{b.disabled=false}
+  });
+})();
+$("#change-password-form")?.addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{const r=await api("/api/auth/login",{method:"POST",body:JSON.stringify(
+    {action:"change",currentPassword:$("#current-password").value,
+     newPassword:$("#new-password").value})});
+    $("#settings-result").textContent=r.message;
+    $("#current-password").value="";$("#new-password").value="";
+  }catch(err){$("#settings-result").textContent=err.message}
+});
+$("#citizen-reset-form")?.addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{const r=await api("/api/auth/login",{method:"POST",body:JSON.stringify(
+    {action:"citizen-reset",email:$("#citizen-email").value})});
+    $("#settings-result").textContent=r.message;$("#citizen-email").value="";
+  }catch(err){$("#settings-result").textContent=err.message}
+});

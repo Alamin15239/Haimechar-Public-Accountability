@@ -74,12 +74,20 @@ function createRevokeSession({ neonImpl = neon, env = process.env } = {}) {
   };
 }
 function originAllowed(req, env = process.env) { return req.headers.origin === env.ADMIN_ORIGIN; }
-function passwordMatches(password, env = process.env) {
-  const [salt, hash] = (env.ADMIN_PASSWORD_HASH || "").split(":");
-  if (!salt || !hash) return false;
+function passwordMatchesHash(password, stored) {
+  const [salt, hash] = String(stored || "").split(":");
+  if (!salt || !hash || typeof password !== "string") return false;
   const actual = crypto.pbkdf2Sync(password, salt, 310000, 64, "sha512").toString("hex");
   const a = Buffer.from(actual), b = Buffer.from(hash);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+function passwordMatches(password, env = process.env) {
+  return passwordMatchesHash(password, env.ADMIN_PASSWORD_HASH);
+}
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  return salt + ":" + crypto.pbkdf2Sync(password, salt, 310000, 64, "sha512").toString("hex");
+}
 module.exports = { config, issue, verify, sessionHash, cookie, setCookie, clearCookie,
-  requireAdmin, createRequireAdmin, createRevokeSession, originAllowed, passwordMatches };
+  requireAdmin, createRequireAdmin, createRevokeSession, originAllowed, passwordMatches,
+  passwordMatchesHash, hashPassword };

@@ -16,9 +16,10 @@ const GRANTED_COLUMNS = ["email_status", "email_attempts", "emailed_at", "last_e
 
 test("migration 013 applies atomically and precedes 014", () => {
   const files = fs.readdirSync(path.join(root, "db/migrations")).filter((f) => f.endsWith(".sql")).sort();
-  assert.equal(files.at(-3), "012_runtime_default_privilege_hardening.sql");
-  assert.equal(files.at(-2), "013_citizen_notifications_admin_email_update.sql");
-  assert.equal(files.at(-1), "014_report_geography.sql");
+  assert.equal(files.at(-4), "012_runtime_default_privilege_hardening.sql");
+  assert.equal(files.at(-3), "013_citizen_notifications_admin_email_update.sql");
+  assert.equal(files.at(-2), "014_report_geography.sql");
+  assert.equal(files.at(-1), "015_admin_simple.sql");
   assert.match(statements, /^\s*BEGIN;/);
   assert.match(statements, /COMMIT;\s*$/);
 });
