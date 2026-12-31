@@ -42,3 +42,23 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 ## Not yet enabled
 
 Do not treat this project as operational until the administrator completes authenticated end-to-end sign-in, authorization, review, evidence-access and publication tests. Admin download/delete/rescan route handlers are implemented, but their live Vercel + Neon + R2 + Bouncer acceptance is still outstanding. Evidence upload belongs to the public report-intake flow and remains disabled while the public intake flags are off. Evidence objects must remain private; only clean, integrity-verified files may be downloaded by an authenticated administrator.
+
+## Simple admin (Approve / Delete) and password reset
+
+Each case card and the case detail show two big actions: **অনুমোদন · Approve**
+(guided publish: editable public summary + attestation; all publication gates
+still enforced server-side, consent required) and **মুছুন · Delete** (type the
+reference to confirm; evidence objects are deleted from private storage first,
+then the report via `public.delete_admin_report`). Status, verification,
+notes, findings and Unpublish live under **More options**. A plain review save
+no longer unpublishes a published case.
+
+Password help: **Forgot password** on the sign-in card emails a single-use
+30-minute reset link to `ADMIN_EMAIL`; **Settings** (signed in) offers Change
+password and sending a citizen the standard reset email. A reset/change stores
+a DB hash override (`admin_credentials`) that replaces `ADMIN_PASSWORD_HASH`
+until the row is removed; Vercel SSO (the first gate) still resets via Vercel.
+
+Ship sequence: apply `db/migrations/015_admin_simple.sql` first (backup branch,
+AL approval), then merge/deploy. Before 015, sign-in keeps using the env hash
+and Approve works, but Delete/reset/change fail closed with plain messages.

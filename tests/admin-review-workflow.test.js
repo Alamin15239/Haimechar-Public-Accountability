@@ -282,7 +282,7 @@ test("approval without confirmation lists the confirmation plus locally known un
 test("admin UI lists every publication condition and renders the unmet list accessibly", () => {
   assert.match(adminUi, /Publication needs ALL of these in the same save/);
   assert.match(adminUi, /reporter consent to publication, verification status “verified”, a public summary of at least 20 characters, and case status under_review, verification, referred or resolved/);
-  assert.match(adminUi, /saving again without this box ticked withdraws an earlier approval and unpublishes the case/);
+  assert.match(adminUi, /Saving again without this box ticked no longer unpublishes a published case/);
   assert.match(adminUi, /id="save-result" role="status" aria-live="polite"/);
   assert.match(adminUi, /function showSaveResult\(result,fallback\)/);
   assert.match(adminUi, /Saved, but nothing was published\. Still needed:/);

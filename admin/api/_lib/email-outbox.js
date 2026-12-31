@@ -12,7 +12,7 @@ const DISPATCH_DB_TIMEOUT_MS = 1500;
 const RESEND_TIMEOUT_MS = 4500;
 const DISPATCH_BATCH_SIZE = 1;
 
-const TYPES = new Set(["citizen_verification","citizen_password_reset","report_status","security_alert"]);
+const TYPES = new Set(["citizen_verification","citizen_password_reset","report_status","security_alert","admin_password_reset"]);
 function validMessage(message) {
   return message && TYPES.has(message.type)
     && typeof message.to === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(message.to)
@@ -77,30 +77,30 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
       status=CASE
         WHEN attempt_count >= ${MAX_ATTEMPTS}
           OR (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
-          OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes')
+          OR (message_type IN ('citizen_password_reset','admin_password_reset') AND created_at <= now()-interval '30 minutes')
         THEN 'dead' ELSE 'failed' END,
       text_body=CASE
-        WHEN message_type IN ('citizen_verification','citizen_password_reset')
+        WHEN message_type IN ('citizen_verification','citizen_password_reset','admin_password_reset')
           AND (attempt_count >= ${MAX_ATTEMPTS}
             OR (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
-            OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes'))
+            OR (message_type IN ('citizen_password_reset','admin_password_reset') AND created_at <= now()-interval '30 minutes'))
         THEN '[redacted]' ELSE text_body END,
       html_body=CASE
-        WHEN message_type IN ('citizen_verification','citizen_password_reset')
+        WHEN message_type IN ('citizen_verification','citizen_password_reset','admin_password_reset')
           AND (attempt_count >= ${MAX_ATTEMPTS}
             OR (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
-            OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes'))
+            OR (message_type IN ('citizen_password_reset','admin_password_reset') AND created_at <= now()-interval '30 minutes'))
         THEN NULL ELSE html_body END,
       next_attempt_at=now(),
       last_error_code=CASE
         WHEN (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
-          OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes')
+          OR (message_type IN ('citizen_password_reset','admin_password_reset') AND created_at <= now()-interval '30 minutes')
         THEN 'email_link_expired' ELSE 'dispatch_timeout' END,
       updated_at=now()
       WHERE (status='sending' AND updated_at < now()-interval '10 minutes')
         OR (status IN ('queued','failed') AND (
           (message_type='citizen_verification' AND created_at <= now()-interval '24 hours')
-          OR (message_type='citizen_password_reset' AND created_at <= now()-interval '30 minutes')
+          OR (message_type IN ('citizen_password_reset','admin_password_reset') AND created_at <= now()-interval '30 minutes')
         ))`;
     const claimed = await sql`WITH candidates AS (
       SELECT id FROM public.email_outbox WHERE status IN ('queued','failed')
@@ -117,9 +117,9 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
         await sql`WITH delivered AS (
           UPDATE public.email_outbox SET status='sent', provider_message_id=${sent.providerMessageId},
             sent_at=now(), updated_at=now(), last_error_code=NULL,
-            text_body=CASE WHEN message_type IN ('citizen_verification','citizen_password_reset')
+            text_body=CASE WHEN message_type IN ('citizen_verification','citizen_password_reset','admin_password_reset')
               THEN '[redacted]' ELSE text_body END,
-            html_body=CASE WHEN message_type IN ('citizen_verification','citizen_password_reset')
+            html_body=CASE WHEN message_type IN ('citizen_verification','citizen_password_reset','admin_password_reset')
               THEN NULL ELSE html_body END
           WHERE id=${message.id} AND status='sending'
           RETURNING id,idempotency_key,attempt_count
@@ -139,9 +139,9 @@ function createResendDispatcher({ neonImpl = neon, env = process.env, sendEmail,
         await sql`WITH failed AS (
           UPDATE public.email_outbox SET status=${terminal ? "dead" : "failed"},
             next_attempt_at=${retryAt}, last_error_code=${code}, updated_at=now(),
-            text_body=CASE WHEN ${terminal} AND message_type IN ('citizen_verification','citizen_password_reset')
+            text_body=CASE WHEN ${terminal} AND message_type IN ('citizen_verification','citizen_password_reset','admin_password_reset')
               THEN '[redacted]' ELSE text_body END,
-            html_body=CASE WHEN ${terminal} AND message_type IN ('citizen_verification','citizen_password_reset')
+            html_body=CASE WHEN ${terminal} AND message_type IN ('citizen_verification','citizen_password_reset','admin_password_reset')
               THEN NULL ELSE html_body END
           WHERE id=${message.id} AND status='sending'
           RETURNING idempotency_key,attempt_count
