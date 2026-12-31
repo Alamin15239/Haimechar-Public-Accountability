@@ -36,5 +36,6 @@
       "schedule": "30 2 * * *"
     }
   ],
-  "buildCommand": "node scripts/materialize-binary-assets.mjs"
+  "buildCommand": "node scripts/materialize-binary-assets.mjs",
+  "outputDirectory": "."
 }
