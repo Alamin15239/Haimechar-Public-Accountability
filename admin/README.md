@@ -1,4 +1,4 @@
-# Haimechar Private Administration
+# Jonosartho Private Administration
 
 This is a separate Vercel project rooted at admin/. It must remain a separate deployment and hostname.
 
@@ -12,7 +12,7 @@ Set these only on the private admin Vercel project, as Sensitive variables:
 - ADMIN_SESSION_SECRET: random 32+ byte secret.
 - ADMIN_DATABASE_URL: a dedicated least-privilege Neon role/connection string. Do not reuse the public site's database credential.
 - RESEND_API_KEY: a server-side Resend API key with sending permission for nexoraedge.digital.
-- EMAIL_FROM: Haimchar <noreply@nexoraedge.digital>.
+- EMAIL_FROM: Jonosartho <noreply@nexoraedge.digital>.
 - EMAIL_REPLY_TO: optional monitored reply address.
 - EMAIL_CRON_SECRET: a random secret of at least 32 characters. The separate Cloudflare email-dispatch Cron Worker sends it as Authorization: Bearer <EMAIL_CRON_SECRET> to the private /api/email-dispatch route. The Cloudflare Worker must use the same value. Keep it distinct from CRON_SECRET, which remains dedicated to the public project's evidence-retention endpoint.
 - Vercel deployment protection (team SSO) is enabled as the first access gate; the application password is the second gate.

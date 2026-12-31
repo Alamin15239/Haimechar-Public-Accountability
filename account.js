@@ -13,7 +13,7 @@ try{
 }catch(_){}
 
 const STRINGS={
- title:["নাগরিক অ্যাকাউন্ট · হাইমচর","Citizen account · Haimechar"],
+ title:["নাগরিক অ্যাকাউন্ট · জনস্বার্থ","Citizen account · Jonosartho"],
  tabsLabel:["অ্যাকাউন্টের অপশন","Account options"],
  requestFailed:["অনুরোধ সম্পন্ন হয়নি। আবার চেষ্টা করুন।","Request failed"],
  emailVerified:["ইমেইল যাচাই করা হয়েছে।","Email verified."],
@@ -307,7 +307,7 @@ function renderReportDetail(report,events){
  const detailHeading=element("h3","",report.title);detailHeading.tabIndex=-1;
  panel.replaceChildren(element("p","eyebrow",t("yourPrivateReport")+" · "+report.reference_code),detailHeading,
   element("p","meta",t("statusLabel")+": "+statusLabel(report.status)+" · "+categoryLabel(report.category)+" · "+t("submittedLabel")+" "+formatDate(report.submitted_at)),
-  element("p","",report.description),element("p","meta",t("locationLabel")+": "+(report.location_text||t("notProvided"))));
+  element("p","",report.description),element("p","meta",t("locationLabel")+": "+([report.location_text,report.upazila_area,report.district,report.division].filter(Boolean).join(", ")||t("notProvided"))));
  const history=element("div","history");history.append(element("h4","",t("activity")));
  if(!events.length)history.append(element("p","muted",t("noUpdates")));
  for(const event of events)history.append(element("p","meta",eventLabel(event.event_type)+" · "+formatDate(event.created_at)+(event.note?" · "+event.note:"")));
