@@ -95,6 +95,7 @@ test("every page links favicon and shows the decorative mark", () => {
 test("binary assets materialize at build time", () => {
   const vercel = JSON.parse(read("vercel.json"));
   assert.equal(vercel.buildCommand, "node scripts/materialize-binary-assets.mjs");
+  assert.equal(vercel.outputDirectory, ".");
   assert.ok(exists("scripts/materialize-binary-assets.mjs"));
   for (const file of assets.filter((f) => /\.(png|ico)$/.test(f))) {
     assert.ok(exists(file + ".b64"), file + ".b64");
