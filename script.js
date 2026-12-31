@@ -34,8 +34,8 @@
     nav.setAttribute("aria-label", next === "bn" ? "প্রধান মেনু" : "Main navigation");
     updateMenuLabel();
     document.title = next === "bn"
-      ? "হাইমচর জনস্বার্থ ও দুর্নীতি পর্যবেক্ষণ | Haimechar Public Accountability"
-      : "Haimechar Public Accountability Portal | Haimchar, Chandpur";
+      ? "জনস্বার্থ — সারা বাংলাদেশ | Jonosartho"
+      : "Jonosartho | Public accountability across Bangladesh";
     try { localStorage.setItem("haimechar-language", next); } catch (_) {}
     languageListeners.forEach((listener) => listener());
   }
@@ -73,31 +73,101 @@
 
   setLanguage(language);
 
+  /* Geography (division/district) shared data; absent script = no filters,
+     form selects stay empty and geography is simply not submitted. */
+  const geo = window.JonosarthoGeography || null;
+  function fillDivisions(select, allLabel) {
+    if (!select || !geo) return;
+    const current = select.value;
+    select.replaceChildren(new Option(allLabel, ""));
+    for (const d of geo.DIVISIONS) select.append(new Option(language === "en" ? d.en : d.bn, d.slug));
+    select.value = current;
+  }
+  function fillDistricts(select, divisionSlug, allLabel) {
+    if (!select || !geo) return;
+    const current = select.value;
+    select.replaceChildren(new Option(allLabel, ""));
+    const divisions = divisionSlug ? [geo.division(divisionSlug)].filter(Boolean) : geo.DIVISIONS;
+    for (const d of divisions) {
+      const group = document.createElement("optgroup");
+      group.label = language === "en" ? d.en : d.bn;
+      for (const x of d.districts) group.append(new Option(language === "en" ? x.en : x.bn, x.slug));
+      select.append(group);
+    }
+    if ([...select.options].some((o) => o.value === current)) select.value = current;
+  }
+  const formDivision = document.getElementById("f-division");
+  const formDistrict = document.getElementById("f-district");
+  const filterDivision = document.getElementById("filter-division");
+  const filterDistrict = document.getElementById("filter-district");
+  function refreshGeoSelects() {
+    fillDivisions(formDivision, language === "en" ? "— Choose division —" : "— বিভাগ বেছে নিন —");
+    fillDistricts(formDistrict, formDivision ? formDivision.value : "", language === "en" ? "— Choose district —" : "— জেলা বেছে নিন —");
+    fillDivisions(filterDivision, language === "en" ? "All divisions" : "সব বিভাগ");
+    fillDistricts(filterDistrict, filterDivision ? filterDivision.value : "", language === "en" ? "All districts" : "সব জেলা");
+  }
+  if (formDivision) formDivision.addEventListener("change", () => {
+    if (formDistrict) formDistrict.value = "";
+    refreshGeoSelects();
+  });
+  refreshGeoSelects();
+  languageListeners.add(refreshGeoSelects);
+
   const list = document.getElementById("public-report-list");
   if (list) {
+    let allReports = [];
+    const renderReports = () => {
+      const div = filterDivision ? filterDivision.value : "";
+      const dist = filterDistrict ? filterDistrict.value : "";
+      const reports = allReports.filter((r) =>
+        (!div || r.division === div) && (!dist || r.district === dist));
+      if (!reports.length) {
+        const empty = document.createElement("p");
+        empty.className = "form-note";
+        empty.textContent = allReports.length
+          ? (language === "bn" ? "এই এলাকায় এখনো কোনো যাচাইকৃত প্রতিবেদন নেই।" : "No verified reports in this area yet.")
+          : (language === "bn" ? "এখনো কোনো যাচাইকৃত প্রতিবেদন নেই।" : "No verified reports yet.");
+        list.replaceChildren(empty);
+        return;
+      }
+      const container = document.createElement("div");
+      container.className = "published-report-cards";
+      reports.forEach((report) => {
+        const card = document.createElement("article");
+        card.className = "published-report-card";
+        const category = document.createElement("span");
+        category.className = "published-report-category";
+        category.textContent = String(report.category || "Public interest").replaceAll("_", " ");
+        category.lang = "en";
+        const heading = document.createElement("h3");
+        heading.textContent = report.title || "Public report";
+        const summary = document.createElement("p");
+        summary.textContent = report.public_summary || "";
+        const reference = document.createElement("small");
+        reference.textContent = (language === "bn" ? "রসিদ নম্বর: " : "Reference: ") + String(report.reference_code || "");
+        card.append(category, heading, summary);
+        const geoLabel = geo ? geo.label(report.division, report.district, language) : "";
+        const place = [report.upazila_area, geoLabel].filter(Boolean).join(" · ");
+        if (place) {
+          const geoLine = document.createElement("span");
+          geoLine.className = "published-report-geo";
+          geoLine.textContent = place;
+          card.append(geoLine);
+        }
+        card.append(reference);
+        container.append(card);
+      });
+      list.replaceChildren(container);
+    };
+    if (filterDivision) filterDivision.addEventListener("change", () => { refreshGeoSelects(); renderReports(); });
+    if (filterDistrict) filterDistrict.addEventListener("change", renderReports);
+    languageListeners.add(() => { if (allReports.length) renderReports(); });
     fetch("/api/public-reports", { headers: { Accept: "application/json" } })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unavailable")))
       .then((payload) => {
         if (!Array.isArray(payload.reports) || payload.reports.length === 0) return;
-        const container = document.createElement("div");
-        container.className = "published-report-cards";
-        payload.reports.forEach((report) => {
-          const card = document.createElement("article");
-          card.className = "published-report-card";
-          const category = document.createElement("span");
-          category.className = "published-report-category";
-          category.textContent = String(report.category || "Public interest").replaceAll("_", " ");
-          category.lang = "en";
-          const heading = document.createElement("h3");
-          heading.textContent = report.title || "Public report";
-          const summary = document.createElement("p");
-          summary.textContent = report.public_summary || "";
-          const reference = document.createElement("small");
-          reference.textContent = (language === "bn" ? "রসিদ নম্বর: " : "Reference: ") + String(report.reference_code || "");
-          card.append(category, heading, summary, reference);
-          container.append(card);
-        });
-        list.replaceChildren(container);
+        allReports = payload.reports;
+        renderReports();
       })
       .catch(() => {});
   }
@@ -125,7 +195,7 @@
     const evidenceList = document.getElementById("evidence-list");
     if (!statusCard || !form || !result || !submitButton || !turnstileSlot) return;
 
-    const fields = ["category", "title", "description", "date", "location", "name", "email", "phone"];
+    const fields = ["category", "title", "description", "date", "location", "division", "district", "upazilaArea", "name", "email", "phone"];
     const input = (name) => document.getElementById("f-" + name);
     const t = (key, params) => intake.t(language, key, params);
 
@@ -144,6 +214,9 @@
         description: input("description").value,
         incidentDate: input("date").value,
         location: input("location").value,
+        division: input("division") ? input("division").value : "",
+        district: input("district") ? input("district").value : "",
+        upazilaArea: input("upazilaArea") ? input("upazilaArea").value : "",
         name: input("name").value,
         email: input("email").value,
         phone: input("phone").value,
@@ -214,7 +287,8 @@
     const fieldLabels = {
       category: ["বিষয়", "Topic"], title: ["সংক্ষিপ্ত শিরোনাম", "Short title"],
       description: ["কী ঘটেছে", "What happened"], date: ["ঘটনার তারিখ", "Date"],
-      location: ["স্থান", "Location"], name: ["নাম", "Name"], email: ["ইমেইল", "Email"],
+      location: ["নির্দিষ্ট স্থান", "Specific place"], division: ["বিভাগ", "Division"],
+      district: ["জেলা", "District"], upazilaArea: ["উপজেলা / এলাকা", "Upazila / area"], name: ["নাম", "Name"], email: ["ইমেইল", "Email"],
       phone: ["ফোন", "Phone"], "contact-consent": ["যোগাযোগের সম্মতি", "Contact consent"],
       turnstile: ["নিরাপত্তা পরীক্ষা", "Security check"]
     };

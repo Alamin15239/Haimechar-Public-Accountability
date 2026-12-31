@@ -48,7 +48,7 @@ test("static account copy has full data-bn/data-en parity", () => {
     .replace(/<[^>]+>/g, "\n");
   const englishLines = visible.split("\n").map((line) => line.trim())
     .filter((line) => /^[A-Za-z][A-Za-z ,.'’()/-]+$/.test(line))
-    .filter((line) => !["HAIMECHAR", "PUBLIC ACCOUNTABILITY", "English"].includes(line));
+    .filter((line) => !["JONOSARTHO", "English"].includes(line));
   assert.deepEqual(englishLines, [], "English-only visible lines remain");
 });
 
