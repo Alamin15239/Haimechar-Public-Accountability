@@ -104,9 +104,9 @@ test("every bilingual element carries both languages, including the new form and
 
 test("the page uses only external, deferred, same-origin scripts and no inline handlers", () => {
   const scripts = [...page.matchAll(/<script([^>]*)>/g)].map((m) => m[1]);
-  assert.equal(scripts.length, 3);
+  assert.equal(scripts.length, 5);
   for (const attrs of scripts) {
-    assert.match(attrs, /src="\/(intake-client|evidence-upload-client|script)\.js"/);
+    assert.match(attrs, /src="\/(intake-client|evidence-upload-client|script|hero-three|motion-animations)\.js"/);
     assert.match(attrs, /\bdefer\b/);
     assert.doesNotMatch(attrs, /https?:/);
   }
