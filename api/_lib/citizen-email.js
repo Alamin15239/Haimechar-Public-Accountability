@@ -30,10 +30,10 @@ async function issueAndQueue(sql, citizen, purpose, env = process.env) {
   const type = verification ? "citizen_verification" : "citizen_password_reset";
   const keyPrefix = verification ? "citizen-verify:" : "citizen-reset:";
   const link = origin + "/account.html#" + (verification ? "verify=" : "reset=") + encodeURIComponent(token);
-  const subject = verification ? "Verify your Haimechar email" : "Reset your Haimechar password";
+  const subject = verification ? "Verify your Jonosartho email" : "Reset your Jonosartho password";
   const text = verification
-    ? "A request was made to verify this email address for a Haimechar citizen account.\n\nOpen this link to verify your email address (valid for 24 hours):\n" + link + "\n\nIf you did not create this account, you can ignore this message."
-    : "A request was made to reset the password for your Haimechar citizen account.\n\nOpen this link to choose a new password (valid for 30 minutes):\n" + link + "\n\nIf you did not request this, you can ignore this message. Your password will not change.";
+    ? "A request was made to verify this email address for a Jonosartho citizen account.\n\nOpen this link to verify your email address (valid for 24 hours):\n" + link + "\n\nIf you did not create this account, you can ignore this message."
+    : "A request was made to reset the password for your Jonosartho citizen account.\n\nOpen this link to choose a new password (valid for 30 minutes):\n" + link + "\n\nIf you did not request this, you can ignore this message. Your password will not change.";
   await sql`SELECT public.enqueue_citizen_auth_email(
     ${citizen.id}, ${type}, ${subject}, ${text}, ${keyPrefix + id}
   ) AS id`;
