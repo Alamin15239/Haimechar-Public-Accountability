@@ -326,3 +326,11 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;padding:24px 18px}
   .secure i{background:Highlight;box-shadow:none}
   :focus-visible{outline-color:Highlight}
 }
+
+/* Subtle entrance motion (CSS-only; admin loads no animation library). */
+@keyframes admin-rise{from{opacity:0; transform:translateY(8px)}to{opacity:1; transform:none}}
+.queue,.detail,.stats article,.login-card{animation:admin-rise .45s ease both}
+.stats article:nth-child(2){animation-delay:.05s}
+.stats article:nth-child(3){animation-delay:.1s}
+.stats article:nth-child(4){animation-delay:.15s}
+@media(prefers-reduced-motion:reduce){.queue,.detail,.stats article,.login-card{animation:none}}

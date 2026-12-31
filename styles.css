@@ -848,3 +848,11 @@ footer{
   #reports{padding-top:48px; padding-bottom:56px}
   .quick-points{border-radius:var(--radius)}
 }
+
+/* Three.js hero canvas: decorative layer inside the art card; CSS art is
+   the permanent fallback underneath. No layout shift (absolute fill). */
+.hero-canvas{position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity 1.2s ease; pointer-events:none}
+.hero-canvas.is-live{opacity:1}
+.art-card .art-kicker,.art-card .art-caption{z-index:2}
+@media(prefers-reduced-motion:reduce){.hero-canvas{display:none}}
+@media(forced-colors:active){.hero-canvas{display:none}}
