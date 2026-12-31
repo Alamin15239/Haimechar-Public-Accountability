@@ -47,7 +47,7 @@ test("consent is never pre-checked and contact fields are optional", () => {
 
 test("every form control has a label and every field exposes an error slot", () => {
   const controls = page.match(/<input[^>]*id="f-[^"]+"[^>]*>|<select[^>]*id="f-[^"]+"[^>]*>|<textarea[^>]*id="f-[^"]+"[^>]*>/g);
-  assert.equal(controls.length, 11, "category, title, description, date, location, name, email, phone, two consents, honeypot");
+  assert.equal(controls.length, 14, "category, title, description, date, location, division, district, upazila, name, email, phone, two consents, honeypot");
   for (const control of controls) {
     const id = control.match(/id="([^"]+)"/)[1];
     if (id === "f-website" || id === "f-publication-consent") continue; // honeypot; optional consent never errors
@@ -104,9 +104,9 @@ test("every bilingual element carries both languages, including the new form and
 
 test("the page uses only external, deferred, same-origin scripts and no inline handlers", () => {
   const scripts = [...page.matchAll(/<script([^>]*)>/g)].map((m) => m[1]);
-  assert.equal(scripts.length, 5);
+  assert.equal(scripts.length, 6);
   for (const attrs of scripts) {
-    assert.match(attrs, /src="\/(intake-client|evidence-upload-client|script|hero-three|motion-animations)\.js"/);
+    assert.match(attrs, /src="\/(intake-client|evidence-upload-client|geography-data|script|hero-three|motion-animations)\.js"/);
     assert.match(attrs, /\bdefer\b/);
     assert.doesNotMatch(attrs, /https?:/);
   }

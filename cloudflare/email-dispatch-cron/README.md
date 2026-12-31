@@ -1,4 +1,4 @@
-# Haimchar email dispatch Cron Worker
+# Jonosartho email dispatch Cron Worker
 
 This standalone Cloudflare Worker replaces the unsupported five-minute Vercel Hobby Cron. It calls the existing private admin endpoint; it does not connect to Neon or Resend directly.
 

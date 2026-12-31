@@ -1,4 +1,4 @@
-# Operations runbook — Haimchar Public Accountability
+# Operations runbook — Jonosartho (জনস্বার্থ)
 
 Audience: the repository owner and authorised operators. This document never
 contains secret values. Environment variable names are listed so they can be
@@ -84,7 +84,7 @@ If migration 012 fails inside its transaction, PostgreSQL rolls the entire chang
 Use obviously synthetic text (for example "Synthetic acceptance test — not a real allegation") and a harmless generated PNG or PDF. Never submit a real person's details or a real document.
 
 1. Open the site in a private window; confirm the "not open yet" notice, Bengali default and the EN toggle.
-2. With the form launched, submit in Bengali and again in English with a valid Turnstile check. Confirm exactly one `HCP-…` receipt appears and no personal data is echoed back.
+2. With the form launched, submit in Bengali and again in English with a valid Turnstile check. Confirm exactly one `JS-…` receipt (older reports keep `HCP-…`) appears and no personal data is echoed back.
 3. Submit with contact details but without the storage consent: the form must refuse. Repeat with consent: the details are stored.
 4. Check the admin queue: the synthetic report appears once; open it and confirm the audit trail shows `report_received`.
 5. Upload one valid file and one renamed text file. The renamed file must be refused before upload. The valid file should end as *Received*; if it shows *Pending*, the scanner did not return an explicit clean verdict and the file stays private (this is a failed acceptance, not a pass).

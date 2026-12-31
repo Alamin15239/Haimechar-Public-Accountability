@@ -2,7 +2,7 @@
   "name": "haimechar-public-accountability",
   "version": "1.0.0",
   "private": true,
-  "description": "Bilingual civic accountability portal for Haimchar, Chandpur",
+  "description": "Bilingual civic accountability portal for all of Bangladesh",
   "engines": { "node": "22.x" },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2"

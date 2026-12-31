@@ -7,7 +7,7 @@ module.exports=async function(req,res){
   const id=String(req.query?.id||"");
   if(id){
    if(!/^[0-9a-f-]{36}$/i.test(id))return res.status(400).json({error:"Invalid report reference"});
-   const reports=await sql`SELECT id,reference_code,category,title,description,location_text,incident_date,status,verification_status,public_summary,submitted_at,updated_at
+   const reports=await sql`SELECT id,reference_code,category,title,description,location_text,division,district,upazila_area,incident_date,status,verification_status,public_summary,submitted_at,updated_at
     FROM public.reports WHERE id=${id} AND citizen_id=${citizen.id} LIMIT 1`;
    if(!reports.length)return res.status(404).json({error:"Report not found"});
    const events=await sql`SELECT event_type,from_status,to_status,created_at FROM public.report_events

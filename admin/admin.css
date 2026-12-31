@@ -334,3 +334,7 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;padding:24px 18px}
 .stats article:nth-child(3){animation-delay:.1s}
 .stats article:nth-child(4){animation-delay:.15s}
 @media(prefers-reduced-motion:reduce){.queue,.detail,.stats article,.login-card{animation:none}}
+
+/* Logo mark (admin/logo.svg) replaces the letter tile */
+img.mark{background:none; box-shadow:none; object-fit:contain; flex:none}
+@media(forced-colors:active){img.mark{border:1px solid ButtonText}}

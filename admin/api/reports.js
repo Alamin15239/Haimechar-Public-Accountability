@@ -26,7 +26,7 @@ module.exports = async function reports(req, res) {
       return res.status(200).json({ evidence, events });
     }
 
-    const reports = await sql`SELECT r.id,r.reference_code,r.category,r.title,r.description,r.location_text,
+    const reports = await sql`SELECT r.id,r.reference_code,r.category,r.title,r.description,r.location_text,r.division,r.district,r.upazila_area,
       r.incident_date,r.submitter_name,r.contact_email,r.contact_phone,r.is_anonymous,r.consent_to_contact,
       r.publication_consent,r.status,r.verification_status,r.public_summary,r.submitted_at,r.updated_at,
       (SELECT count(*)::int FROM public.evidence_files e WHERE e.report_id=r.id) AS evidence_count,

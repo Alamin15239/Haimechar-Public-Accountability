@@ -50,7 +50,7 @@ function createReportHandler(dependencies = {}) {
     if (validation.error) return res.status(400).json({ error: validation.error, code: "validation_failed" });
 
     const {
-      category, title, description, location, incidentDate, name, email, phone,
+      category, title, description, location, division, district, upazilaArea, incidentDate, name, email, phone,
       anonymous, contactConsent, publicationConsent, submissionKey
     } = validation.value;
 
@@ -91,7 +91,7 @@ function createReportHandler(dependencies = {}) {
         return res.status(429).json({ error: "Submission limit reached. Please try again later.", code: "rate_limited" });
       }
 
-      const reference = "HCP-" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
+      const reference = "JS-" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
       // Issue a bearer capability only when the separate upload gate and all
       // server-side gateway credentials are configured. Never persist plaintext.
       const uploadCredential = isEvidenceUploadEnabledImpl(env)
@@ -100,11 +100,11 @@ function createReportHandler(dependencies = {}) {
       const rows = await sql`
         WITH inserted AS (
           INSERT INTO public.reports
-            (reference_code, category, title, description, location_text, incident_date,
+            (reference_code, category, title, description, location_text, division, district, upazila_area, incident_date,
              submitter_name, contact_email, contact_phone, is_anonymous,
              consent_to_contact, publication_consent, submission_key, citizen_id)
           VALUES
-            (${reference}, ${category}, ${title}, ${description}, ${location}, ${incidentDate},
+            (${reference}, ${category}, ${title}, ${description}, ${location}, ${division}, ${district}, ${upazilaArea}, ${incidentDate},
              ${contactConsent ? name : null}, ${contactConsent ? email : null}, ${contactConsent ? phone : null},
              ${anonymous}, ${contactConsent}, ${publicationConsent}, ${submissionKey}, ${citizenId})
           ON CONFLICT (submission_key) WHERE submission_key IS NOT NULL DO NOTHING

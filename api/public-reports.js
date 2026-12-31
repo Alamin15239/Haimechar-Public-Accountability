@@ -9,7 +9,7 @@ module.exports = async function handler(req, res) {
   }
   try {
     const sql = neon(process.env.DATABASE_URL);
-    const reports = await sql`SELECT reference_code, category, title, public_summary, location_text, incident_date, public_approved_at
+    const reports = await sql`SELECT reference_code, category, title, public_summary, location_text, incident_date, public_approved_at, division, district, upazila_area
       FROM public.public_verified_reports ORDER BY public_approved_at DESC LIMIT 100`;
     return res.status(200).json({ reports });
   } catch (error) {

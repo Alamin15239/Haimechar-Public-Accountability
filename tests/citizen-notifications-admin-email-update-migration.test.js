@@ -14,10 +14,11 @@ const statements = migration.split("\n").filter((line) => !line.trim().startsWit
 
 const GRANTED_COLUMNS = ["email_status", "email_attempts", "emailed_at", "last_error_code"];
 
-test("migration 013 is the latest migration and applies atomically", () => {
+test("migration 013 applies atomically and precedes 014", () => {
   const files = fs.readdirSync(path.join(root, "db/migrations")).filter((f) => f.endsWith(".sql")).sort();
-  assert.equal(files.at(-2), "012_runtime_default_privilege_hardening.sql");
-  assert.equal(files.at(-1), "013_citizen_notifications_admin_email_update.sql");
+  assert.equal(files.at(-3), "012_runtime_default_privilege_hardening.sql");
+  assert.equal(files.at(-2), "013_citizen_notifications_admin_email_update.sql");
+  assert.equal(files.at(-1), "014_report_geography.sql");
   assert.match(statements, /^\s*BEGIN;/);
   assert.match(statements, /COMMIT;\s*$/);
 });

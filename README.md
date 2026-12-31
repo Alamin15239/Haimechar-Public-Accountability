@@ -1,6 +1,6 @@
-# Haimechar Public Accountability Portal
+# Jonosartho (জনস্বার্থ) — Public Accountability for Bangladesh
 
-Bilingual, mobile-first civic-information website for Haimchar Upazila, Chandpur, Bangladesh.
+Bilingual, mobile-first civic-information website open to reports from anywhere in Bangladesh (formerly Haimechar Public Accountability, Haimchar Upazila). Independent citizen initiative; not a government body or the Anti-Corruption Commission.
 
 ## Hosting and deployment
 
@@ -29,6 +29,7 @@ Schema migrations:
 - `011_citizen_email_tokens.sql`: one-time email verification and password-reset tokens.
 - `012_runtime_default_privilege_hardening.sql`: removes overly broad default grants for future tables/sequences and restores explicit citizen/admin table grants.
 - `013_citizen_notifications_admin_email_update.sql`: column-level UPDATE grant (email_status, email_attempts, emailed_at, last_error_code) plus a restricted UPDATE policy so the private admin dispatcher can record report-status email outcomes on citizen_notifications. The migration is in source control but has not been applied to isolated acceptance or production Neon; rehearse on the isolated acceptance branch and obtain explicit approval before applying it after migration 012.
+- `014_report_geography.sql`: nullable division/district/upazila_area on reports (national scope) plus geography columns in the public view. Prepared only — apply to production only with explicit approval BEFORE deploying geography code; existing reports keep NULL geography.
 
 **Migration 007 status:** it passed apply/rerun and permission checks on the disposable Neon rehearsal branch `rehearsal-migration-007-20261229`. After the user's explicit approval, it was applied to production Neon on 2026-12-29. The `submission_key` column and partial unique index were verified on production `main`; the runtime role has INSERT/SELECT and remains denied UPDATE/DELETE.
 
@@ -119,7 +120,7 @@ No real cases, statistics, officials, partners or endorsements are included. Pub
 
 ## Transactional email (Resend)
 
-Haimchar queues report-status notification email for citizen accounts whose email address has been verified. The public application can enqueue through the admin review workflow, but it has no email-dispatch endpoint and no Resend credential. The private admin Vercel project runs the authenticated `/api/email-dispatch` cron using its private `ADMIN_DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
+Jonosartho queues report-status notification email for citizen accounts whose email address has been verified. The public application can enqueue through the admin review workflow, but it has no email-dispatch endpoint and no Resend credential. The private admin Vercel project runs the authenticated `/api/email-dispatch` cron using its private `ADMIN_DATABASE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. Delivery is idempotent, retries transient provider failures with backoff, and marks exhausted or permanently rejected messages as dead. Message content and recipient addresses are never written to application logs.
 
 Citizen email verification and email-based password reset are implemented on `main`. Tokens are hashed, expiring and single-use; recovery codes remain as a backup. The production catalog contains the email-token table, but isolated Resend/browser acceptance remains required before release.
 
@@ -127,6 +128,6 @@ Migration `010_resend_email_outbox.sql` creates the outbox. The production catal
 
 Configure these Vercel environment variables on the appropriate public/admin deployment environments before enabling delivery:
 
-- `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `EMAIL_CRON_SECRET`: private admin Vercel project only. Keep `EMAIL_CRON_SECRET` separate from `CRON_SECRET`, which remains dedicated to the public evidence-retention endpoint. Use `Haimchar <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
+- `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, `ADMIN_DATABASE_URL`, and `EMAIL_CRON_SECRET`: private admin Vercel project only. Keep `EMAIL_CRON_SECRET` separate from `CRON_SECRET`, which remains dedicated to the public evidence-retention endpoint. Use `Jonosartho <noreply@nexoraedge.digital>` as the configured sender after verifying the domain in Resend.
 
 Never place the Resend API key in browser code, commit it to Git, or send it in chat. The dispatcher fails closed when configuration or the outbox migration is missing. The Cloudflare Worker runs every minute and claims at most one message per invocation. The private Vercel function has a 10-second budget; each Neon HTTP request is capped at 1.5 seconds and each Resend request at 4.5 seconds. Verification/reset link bodies are redacted after successful delivery or terminal failure, and expired auth-link messages are discarded and redacted. These code changes do not perform a production deployment or database migration. Any production change requires separate owner authorization and an isolated rehearsal.

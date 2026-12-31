@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="index,follow">
-<meta name="description" content="Privacy and evidence-handling notice for Haimechar Public Accountability.">
-<title>Privacy &amp; Data Handling | Haimechar Public Accountability</title>
+<meta name="description" content="Privacy and evidence-handling notice for Jonosartho (জনস্বার্থ), Bangladesh.">
+<title>Privacy &amp; Data Handling | Jonosartho জনস্বার্থ</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0c2b33">
 <style>
 :root{color-scheme:light;--ink:#17231f;--muted:#596a63;--line:#dce5df;--paper:#f7faf8;--accent:#176b50}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.8 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -56,6 +57,7 @@ a:hover{color:var(--amber-dark)}
 .back:hover{color:#fff; transform:translateY(-1px); box-shadow:var(--shadow)}
 .back:active{transform:translateY(0) scale(.99)}
 .brand{color:var(--green-700); font-weight:700}
+.brand{display:flex;align-items:center;gap:10px}.brand-logo{flex:none;border-radius:10px}@media(forced-colors:active){.brand-logo{border:1px solid ButtonText}}
 h1{color:var(--deep); letter-spacing:-.02em}
 h2{
   color:var(--deep); line-height:1.45;
@@ -124,8 +126,8 @@ li::marker{color:var(--amber); font-weight:800}
 <body>
 <a class="skip" href="#main">Skip to main content / মূল অংশে যান</a>
 <main id="main" tabindex="-1">
-<a class="back" href="/">← Haimechar Public Accountability</a>
-<div class="brand">Haimechar Public Accountability · হাইমচর জনস্বার্থ</div>
+<a class="back" href="/">← Jonosartho · জনস্বার্থ</a>
+<div class="brand"><img class="brand-logo" src="/assets/logo.svg" alt="" aria-hidden="true" width="38" height="38"><span>Jonosartho · জনস্বার্থ — সারা বাংলাদেশ</span></div>
 <h1>Privacy &amp; data handling</h1>
 <p class="meta">Last updated: 30 December 2026</p>
 <section class="summary" aria-labelledby="summary-en"><h2 id="summary-en">In short (plain language)</h2><ul>
@@ -141,7 +143,7 @@ li::marker{color:var(--amber); font-weight:800}
 Reports are stored privately and reviewed by authorised reviewers before anything is published. Submitting a report does not mean it will be published and does not guarantee any outcome. Do not include national ID numbers, bank details, passwords, medical data, private addresses or another person's sensitive information.
 </div>
 <h2 id="en-who">1. Who operates this website</h2>
-<p>Haimechar Public Accountability is an independent civic initiative. It is not a government office, law-enforcement body or the Anti-Corruption Commission. No public contact address has currently been designated.</p>
+<p>Jonosartho (জনস্বার্থ) is an independent civic initiative open to reports from anywhere in Bangladesh. It is not a government office, law-enforcement body or the Anti-Corruption Commission. No public contact address has currently been designated.</p>
 <h2 id="en-info">2. Information and purpose</h2>
 <p>Information you submit is processed only to receive, assess, verify and manage public-interest reports, protect the service against abuse, and maintain security and accountability records. Information is not published merely because it was submitted. Publication requires a separate review and, where applicable, consent.</p>
 <p>The report form uses Cloudflare Turnstile, an automated security check. Cloudflare processes information about your browser and connection to decide whether the request comes from a person. Separately, to limit automated flooding, the server stores a keyed, irreversible digest of your network address with a counter for up to 48 hours. The raw address itself is never stored. Each submission is also tagged with a random identifier generated in your browser so that a retried request does not create a duplicate record; it contains no personal information. Report text is not saved in your browser's storage: if you close the page before submitting, it is gone.</p>
@@ -150,7 +152,7 @@ Reports are stored privately and reviewed by authorised reviewers before anythin
 <p>Evidence uploads are open. After submitting a report you have 15 minutes to add up to 3 files (PDF, JPG, PNG or WebP, up to 10 MB each). Files are held in private Cloudflare R2 storage through a restricted gateway. Each uploaded file is sent to the Bouncer malware-scanning service for analysis before it can be made available to an administrator. Files that do not receive a verified clean result are not promoted to the clean evidence area and are not made available for download.</p>
 <p>Bouncer's published malware-scanning documentation says uploaded file content is deleted after scanning, within 24 hours at most. It also says scan records such as the verdict, file name and file hash remain in the Bouncer dashboard while the account is active. See <a href="https://usebouncer.dev/docs/" rel="noopener noreferrer">Bouncer API documentation</a> and <a href="https://usebouncer.dev/blog/free-malware-scanning-apis-compared/" rel="noopener noreferrer">Bouncer's explanation of its file handling</a>. Bouncer is an independent third-party service; its own privacy terms govern its processing.</p>
 <h2 id="en-retention">4. Storage and retention</h2>
-<p>Evidence files held in Haimchar's private storage are scheduled for automatic deletion 90 days after the upload timestamp. The deletion process removes the stored object and its evidence metadata and records an internal audit event. Evidence may be deleted earlier when a report is withdrawn or an authorized administrator approves a deletion request. Rejected and pending evidence is also subject to the same 90-day maximum. The scheduled cleanup runs daily; a short operational delay may occur before a file is removed after it becomes eligible.</p>
+<p>Evidence files held in Jonosartho's private storage are scheduled for automatic deletion 90 days after the upload timestamp. The deletion process removes the stored object and its evidence metadata and records an internal audit event. Evidence may be deleted earlier when a report is withdrawn or an authorized administrator approves a deletion request. Rejected and pending evidence is also subject to the same 90-day maximum. The scheduled cleanup runs daily; a short operational delay may occur before a file is removed after it becomes eligible.</p>
 <p>The retention period applies to evidence files, not necessarily to report records, account records or security/audit records, which may be retained separately.</p>
 <h2 id="en-security">5. Security and limits</h2>
 <p>Technical safeguards include private object storage, restricted server-side credentials, file-type and size validation, malware scanning, authenticated administrative access and audit records. No internet service can guarantee absolute security or anonymity. Do not submit passwords, national identity numbers, bank details, private addresses, medical records or another person's sensitive information.</p>
@@ -173,7 +175,7 @@ Reports are stored privately and reviewed by authorised reviewers before anythin
 তথ্য গোপনে সংরক্ষিত হয় এবং কিছু প্রকাশের আগে অনুমোদিত পর্যালোচক তা পর্যালোচনা করেন। তথ্য জমা দেওয়া মানেই তা প্রকাশিত হবে না এবং কোনো ফলাফলের নিশ্চয়তাও দেওয়া হয় না। জাতীয় পরিচয়পত্র নম্বর, ব্যাংক তথ্য, পাসওয়ার্ড, চিকিৎসা তথ্য, ব্যক্তিগত ঠিকানা বা অন্য কারো সংবেদনশীল তথ্য দেবেন না।
 </div>
 <h2>১. ওয়েবসাইট পরিচালনা</h2>
-<p>হাইমচর জনস্বার্থ একটি স্বাধীন নাগরিক উদ্যোগ। এটি কোনো সরকারি দপ্তর, আইন প্রয়োগকারী সংস্থা বা দুর্নীতি দমন কমিশনের ওয়েবসাইট নয়। বর্তমানে কোনো প্রকাশ্য যোগাযোগের ঠিকানা নির্ধারিত হয়নি।</p>
+<p>জনস্বার্থ সারা বাংলাদেশের জন্য উন্মুক্ত একটি স্বাধীন নাগরিক উদ্যোগ। এটি কোনো সরকারি দপ্তর, আইন প্রয়োগকারী সংস্থা বা দুর্নীতি দমন কমিশনের ওয়েবসাইট নয়। বর্তমানে কোনো প্রকাশ্য যোগাযোগের ঠিকানা নির্ধারিত হয়নি।</p>
 <h2>২. তথ্য সংগ্রহ ও ব্যবহারের উদ্দেশ্য</h2>
 <p>আপনার জমা দেওয়া তথ্য শুধু জনস্বার্থসংশ্লিষ্ট প্রতিবেদন গ্রহণ, পর্যালোচনা, যাচাই ও ব্যবস্থাপনা; অপব্যবহার প্রতিরোধ; এবং নিরাপত্তা ও জবাবদিহির রেকর্ড সংরক্ষণের জন্য প্রক্রিয়া করা হয়। শুধু জমা দেওয়ার কারণে কোনো তথ্য প্রকাশ করা হয় না। প্রকাশের আগে আলাদা পর্যালোচনা এবং প্রযোজ্য ক্ষেত্রে সম্মতি প্রয়োজন হয়।</p>
 <p>রিপোর্ট ফর্মে স্বয়ংক্রিয় নিরাপত্তা পরীক্ষা হিসেবে Cloudflare Turnstile ব্যবহার করা হয়। অনুরোধটি মানুষের থেকে এসেছে কি না তা যাচাই করতে Cloudflare আপনার ব্রাউজার ও সংযোগ সম্পর্কিত তথ্য প্রক্রিয়া করে। এছাড়া স্বয়ংক্রিয় জমার বন্যা রোধ করতে সার্ভার আপনার নেটওয়ার্ক ঠিকানার একটি কী-যুক্ত, অপরিবর্তনীয় সারাংশ (digest) একটি গণকের সাথে সর্বোচ্চ ৪৮ ঘণ্টা সংরক্ষণ করে। মূল ঠিকানা কখনো সংরক্ষণ করা হয় না। পুনরায় পাঠানো অনুরোধের কারণে দ্বিতীয় রেকর্ড তৈরি না হওয়ার জন্য প্রতিটি জমার সাথে আপনার ব্রাউজারে তৈরি একটি এলোমেলো শনাক্তকারী যুক্ত থাকে; এতে কোনো ব্যক্তিগত তথ্য থাকে না। রিপোর্টের লেখা আপনার ব্রাউজারের স্টোরেজে সংরক্ষণ করা হয় না—জমা দেওয়ার আগে পাতাটি বন্ধ করলে তা মুছে যায়।</p>
@@ -182,7 +184,7 @@ Reports are stored privately and reviewed by authorised reviewers before anythin
 <p>প্রমাণের ফাইল আপলোড চালু আছে। তথ্য জমা দেওয়ার পর ১৫ মিনিটের মধ্যে সর্বোচ্চ ৩টি ফাইল (PDF, JPG, PNG বা WebP, প্রতিটি সর্বোচ্চ ১০ মেগাবাইট) যোগ করা যায়। ফাইল সীমাবদ্ধ গেটওয়ের মাধ্যমে ব্যক্তিগত Cloudflare R2 স্টোরেজে রাখা হয়। প্রশাসকের কাছে কোনো ফাইল ব্যবহারের আগে সেটি ম্যালওয়্যার পরীক্ষার জন্য Bouncer সেবায় পাঠানো হয়। যাচাইকৃত নিরাপদ ফল না পাওয়া ফাইল নিরাপদ সংরক্ষণস্থলে নেওয়া হয় না এবং ডাউনলোডের জন্য উন্মুক্ত করা হয় না।</p>
 <p>Bouncer-এর প্রকাশিত নথি অনুযায়ী, পরীক্ষা শেষে আপলোড করা ফাইল সর্বোচ্চ ২৪ ঘণ্টার মধ্যে মুছে ফেলা হয়। তবে পরীক্ষার ফল, ফাইলের নাম ও হ্যাশের মতো স্ক্যান-রেকর্ড অ্যাকাউন্ট সক্রিয় থাকা পর্যন্ত Bouncer ড্যাশবোর্ডে থাকে। বিস্তারিত: <a href="https://usebouncer.dev/docs/" rel="noopener noreferrer">Bouncer API নথি</a> এবং <a href="https://usebouncer.dev/blog/free-malware-scanning-apis-compared/" rel="noopener noreferrer">ফাইল ব্যবস্থাপনা বিষয়ে Bouncer-এর ব্যাখ্যা</a>। Bouncer একটি স্বতন্ত্র তৃতীয় পক্ষের সেবা; তাদের নিজস্ব গোপনীয়তা নীতি তাদের তথ্য প্রক্রিয়াকরণ নিয়ন্ত্রণ করে।</p>
 <h2>৪. সংরক্ষণ ও মুছে ফেলা</h2>
-<p>হাইমচরের ব্যক্তিগত সংরক্ষণস্থলে থাকা প্রমাণ আপলোডের সময় থেকে ৯০ দিন পর স্বয়ংক্রিয়ভাবে মুছে ফেলার জন্য নির্ধারিত। মুছে ফেলার প্রক্রিয়ায় সংরক্ষিত ফাইল ও তার প্রমাণ-সংক্রান্ত ডেটা মুছে ফেলা হবে এবং অভ্যন্তরীণ অডিট রেকর্ড রাখা হবে। কোনো প্রতিবেদন প্রত্যাহার করা হলে বা অনুমোদিত প্রশাসক মুছে ফেলার অনুরোধ অনুমোদন করলে প্রমাণ আরও আগে মুছে ফেলা হতে পারে। প্রত্যাখ্যাত ও অপেক্ষমাণ প্রমাণও একই ৯০ দিনের সর্বোচ্চ সময়সীমার আওতায় থাকবে। নির্ধারিত পরিষ্কারকরণ প্রতিদিন চলে; যোগ্য হওয়ার পর মুছে ফেলতে সামান্য কার্যকরী বিলম্ব হতে পারে।</p>
+<p>জনস্বার্থের ব্যক্তিগত সংরক্ষণস্থলে থাকা প্রমাণ আপলোডের সময় থেকে ৯০ দিন পর স্বয়ংক্রিয়ভাবে মুছে ফেলার জন্য নির্ধারিত। মুছে ফেলার প্রক্রিয়ায় সংরক্ষিত ফাইল ও তার প্রমাণ-সংক্রান্ত ডেটা মুছে ফেলা হবে এবং অভ্যন্তরীণ অডিট রেকর্ড রাখা হবে। কোনো প্রতিবেদন প্রত্যাহার করা হলে বা অনুমোদিত প্রশাসক মুছে ফেলার অনুরোধ অনুমোদন করলে প্রমাণ আরও আগে মুছে ফেলা হতে পারে। প্রত্যাখ্যাত ও অপেক্ষমাণ প্রমাণও একই ৯০ দিনের সর্বোচ্চ সময়সীমার আওতায় থাকবে। নির্ধারিত পরিষ্কারকরণ প্রতিদিন চলে; যোগ্য হওয়ার পর মুছে ফেলতে সামান্য কার্যকরী বিলম্ব হতে পারে।</p>
 <p>এই সময়সীমা প্রমাণের ফাইলের জন্য; প্রতিবেদন, অ্যাকাউন্ট বা নিরাপত্তা/অডিট রেকর্ড আলাদা সময় পর্যন্ত সংরক্ষিত থাকতে পারে।</p>
 <h2>৫. নিরাপত্তা ও সীমাবদ্ধতা</h2>
 <p>নিরাপত্তা ব্যবস্থার মধ্যে রয়েছে ব্যক্তিগত ফাইল সংরক্ষণ, সার্ভার-সীমাবদ্ধ গোপন তথ্য, ফাইলের ধরন ও আকার যাচাই, ম্যালওয়্যার পরীক্ষা, অনুমোদিত প্রশাসনিক প্রবেশাধিকার এবং অডিট রেকর্ড। কোনো অনলাইন সেবাই সম্পূর্ণ নিরাপত্তা বা পরিচয় গোপন থাকার নিশ্চয়তা দিতে পারে না। পাসওয়ার্ড, জাতীয় পরিচয়পত্র নম্বর, ব্যাংক তথ্য, ব্যক্তিগত ঠিকানা, চিকিৎসা-সংক্রান্ত নথি বা অন্যের সংবেদনশীল তথ্য দেবেন না।</p>

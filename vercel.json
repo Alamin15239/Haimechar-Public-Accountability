@@ -35,5 +35,6 @@
       "path": "/api/evidence-retention",
       "schedule": "30 2 * * *"
     }
-  ]
+  ],
+  "buildCommand": "node scripts/materialize-binary-assets.mjs"
 }

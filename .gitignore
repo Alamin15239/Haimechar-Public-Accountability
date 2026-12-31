@@ -1,0 +1,5 @@
+# Materialized from *.b64 sources by scripts/materialize-binary-assets.mjs
+/assets/*.png
+/admin/*.png
+/favicon.ico
+/admin/favicon.ico

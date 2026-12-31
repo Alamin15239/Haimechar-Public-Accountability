@@ -231,12 +231,12 @@ test("a successful anonymous submission writes report, audit event and capabilit
   assert.match(insert.query, /'report_received'/);
   assert.match(insert.query, /INNER JOIN event_inserted/, "the report row is only returned if the audit event committed");
   const values = insert.values;
-  assert.match(values[0], /^HCP-[A-Z0-9]{10}$/);
-  assert.equal(values[12], KEY, "the normalized submission key is persisted");
-  assert.equal(values[13], null, "anonymous guest submissions are not linked to a citizen account");
-  assert.equal(values[14], null, "no capability hash is written when the upload gate is off");
-  assert.equal(values[15], false, "the upload session insert is filtered out");
-  assert.equal(values[6], null, "no name is stored for an anonymous report");
+  assert.match(values[0], /^JS-[A-Z0-9]{10}$/);
+  assert.equal(values[15], KEY, "the normalized submission key is persisted");
+  assert.equal(values[16], null, "anonymous guest submissions are not linked to a citizen account");
+  assert.equal(values[17], null, "no capability hash is written when the upload gate is off");
+  assert.equal(values[18], false, "the upload session insert is filtered out");
+  assert.equal(values[9], null, "no name is stored for an anonymous report");
 });
 
 test("public submissions remain available with malformed or expired optional citizen cookies", async () => {
@@ -244,13 +244,13 @@ test("public submissions remain available with malformed or expired optional cit
   const malformedRes = await malformed.handler(makeRequest({ headers: { cookie: "__Host-haimechar_citizen=invalid" } }), makeContext());
   assert.equal(malformedRes.statusCode, 201);
   assert.equal(malformed.calls.some((call) => call.query && call.query.includes("citizen_sessions")), false);
-  assert.equal(malformed.calls.find((call) => call.query).values[13], null);
+  assert.equal(malformed.calls.find((call) => call.query).values[16], null);
 
   const expired = makeHarness({ citizenRows: [] });
   const expiredRes = await expired.handler(makeRequest({ headers: { cookie: "__Host-haimechar_citizen=" + "a".repeat(43) } }), makeContext());
   assert.equal(expiredRes.statusCode, 201);
   assert.equal(expired.calls.some((call) => call.query && call.query.includes("citizen_sessions")), true);
-  assert.equal(expired.calls.find((call) => call.query && call.query.includes("INSERT INTO public.reports")).values[13], null);
+  assert.equal(expired.calls.find((call) => call.query && call.query.includes("INSERT INTO public.reports")).values[16], null);
 });
 
 test("contact details are only persisted with explicit consent", async () => {
@@ -258,15 +258,15 @@ test("contact details are only persisted with explicit consent", async () => {
   const contact = { ...PAYLOAD, anonymous: false, contactConsent: true, name: "Synthetic Person", email: "person@example.test", phone: "+8801000000000" };
   await handler(makeRequest({ body: contact }), makeContext());
   let values = calls.find((c) => c.query).values;
-  assert.deepEqual(values.slice(6, 9), ["Synthetic Person", "person@example.test", "+8801000000000"]);
-  assert.equal(values[9], false, "is_anonymous");
-  assert.equal(values[10], true, "consent_to_contact");
+  assert.deepEqual(values.slice(9, 12), ["Synthetic Person", "person@example.test", "+8801000000000"]);
+  assert.equal(values[12], false, "is_anonymous");
+  assert.equal(values[13], true, "consent_to_contact");
 
   const withoutConsent = makeHarness();
   await withoutConsent.handler(makeRequest({ body: { ...PAYLOAD, name: "Ignored Name" } }), makeContext());
   values = withoutConsent.calls.find((c) => c.query).values;
-  assert.deepEqual(values.slice(6, 9), [null, null, null], "name is discarded without consent");
-  assert.equal(values[11], false, "publication consent defaults to false");
+  assert.deepEqual(values.slice(9, 12), [null, null, null], "name is discarded without consent");
+  assert.equal(values[14], false, "publication consent defaults to false");
 });
 
 test("the upload capability is returned only when the upload gate is fully configured", async () => {
@@ -315,5 +315,5 @@ test("a request without a submission key still inserts normally and never perfor
   const res = await handler(makeRequest({ body: { ...PAYLOAD, submissionKey: undefined } }), makeContext());
   assert.equal(res.statusCode, 201);
   assert.equal(calls.some((c) => c.query && c.query.includes("SELECT reference_code, submitted_at FROM public.reports")), false);
-  assert.equal(calls.find((c) => c.query).values[12], null);
+  assert.equal(calls.find((c) => c.query).values[15], null);
 });
