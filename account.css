@@ -51,3 +51,449 @@ a{text-decoration:underline;text-underline-offset:3px}
 .lang{min-width:52px;min-height:48px;padding:10px 14px;border:1px solid var(--line);background:#fff;border-radius:30px;font-weight:700;font-size:14px;color:var(--ink)}
 .lang[aria-pressed="true"]{background:#14532d;color:#fff;border-color:#14532d}
 @media(forced-colors:active){.lang{border:2px solid ButtonText}.lang[aria-pressed="true"]{background:Highlight;color:HighlightText}}
+
+
+/* ==========================================================================
+   Interface polish layer (account page)
+   Appended after the accessibility + language-switch layers above; it only
+   restyles existing selectors. No copy, logic, or ARIA changes. The rules
+   below deliberately preserve: 17px body text, AA contrast, 48-52px
+   targets, the #b4531f focus outline, forced-colors and reduced-motion
+   support, and the বাংলা/English switch.
+   ========================================================================== */
+:root{
+  --deep:#0c2b33;
+  --green-700:#0f5c46;
+  --green-800:#0c4a38;
+  --green-600:#147a5c;
+  --mint:#dff2e8;
+  --mint-soft:#eef7f1;
+  --amber:#b4531f;
+  --amber-dark:#8a3d12;
+  --amber-soft:#fdf3e3;
+  --ink:#17323a;
+  --muted:#43565a;
+  --paper:#f8f7f2;
+  --line:#d9e4dc;
+  --radius:16px;
+  --radius-sm:10px;
+  --shadow:0 18px 50px rgba(12,43,51,.10);
+  --shadow-sm:0 6px 20px rgba(12,43,51,.07);
+  /* Keep the legacy token names used by the layers above on-palette. */
+  --green:#0f5c46;
+  --red:#8a2420;
+}
+
+/* --- Base: warm paper, subtle top band, Bengali-first type --- */
+body{
+  font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px;
+  line-height:1.7;
+  color:var(--ink);
+  background-color:var(--paper);
+  background-image:
+    radial-gradient(640px 260px at 88% -80px,rgba(253,243,227,.95),rgba(253,243,227,0) 70%),
+    linear-gradient(180deg,rgba(223,242,232,.85) 0,rgba(248,247,242,0) 340px);
+  background-repeat:no-repeat;
+}
+::selection{background:var(--mint);color:var(--deep)}
+h1,h2,h3,.dash-title{color:var(--deep);letter-spacing:-.01em;text-wrap:balance}
+a{color:var(--green-800);text-decoration-thickness:1px}
+a:hover{color:var(--amber-dark)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.wrap{margin:48px auto 36px}
+
+/* --- Top bar: sticky-feel, translucent, brand mark --- */
+.bar{
+  position:sticky;
+  top:0;
+  z-index:15;
+  height:auto;
+  min-height:72px;
+  padding-top:10px;
+  padding-bottom:10px;
+  background:rgba(255,255,255,.92);
+  -webkit-backdrop-filter:blur(10px) saturate(1.4);
+  backdrop-filter:blur(10px) saturate(1.4);
+  border-bottom:1px solid var(--line);
+  box-shadow:var(--shadow-sm);
+}
+.bar .brand{
+  display:inline-flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:1px;
+  min-height:52px;
+  padding:6px 6px 6px 14px;
+  border-left:4px solid var(--amber);
+  border-radius:4px;
+  color:var(--deep);
+  font-size:17px;
+  line-height:1.25;
+}
+.bar .brand:hover{color:var(--green-800)}
+.brand span{font-size:11px;color:var(--amber-dark);letter-spacing:.18em}
+.bar-actions{gap:12px}
+.bar-actions>a{color:var(--green-800);font-weight:650;border-radius:var(--radius-sm)}
+.bar-actions>a:hover{color:var(--amber-dark)}
+
+/* --- Language switch: segmented pill --- */
+.lang-switch{
+  gap:4px;
+  padding:4px;
+  background:var(--mint-soft);
+  border:1px solid var(--line);
+  border-radius:999px;
+}
+.lang{
+  min-width:52px;
+  min-height:48px;
+  padding:10px 16px;
+  border:1px solid transparent;
+  border-radius:999px;
+  background:transparent;
+  color:var(--ink);
+  transition:background-color .18s ease,color .18s ease,box-shadow .18s ease;
+}
+.lang:hover{background:#fff;color:var(--green-800)}
+.lang[aria-pressed="true"]{
+  background:var(--green-700);
+  border-color:var(--green-700);
+  color:#fff;
+  box-shadow:var(--shadow-sm);
+}
+.lang[aria-pressed="true"]:hover{background:var(--green-800);color:#fff}
+
+/* --- Eyebrow pill + muted copy --- */
+.eyebrow{
+  display:inline-flex;
+  align-items:center;
+  margin:0 0 14px;
+  padding:5px 12px;
+  background:var(--mint);
+  color:var(--green-800);
+  border-radius:999px;
+  font-size:12.5px;
+  letter-spacing:.12em;
+  line-height:1.5;
+}
+.muted{color:var(--muted);max-width:68ch}
+.meta{color:var(--muted);line-height:1.6}
+
+/* --- Panels: auth card with amber top accent, dashboard panels --- */
+.panel{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);
+}
+#auth-view{
+  position:relative;
+  border-radius:20px;
+  padding:36px 34px 32px;
+  box-shadow:var(--shadow),0 2px 6px rgba(12,43,51,.06);
+}
+#auth-view::before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto 0;
+  height:5px;
+  border-radius:20px 20px 0 0;
+  background:linear-gradient(90deg,var(--amber),var(--green-600) 55%,var(--green-700));
+}
+.panel h3{color:var(--deep)}
+.grid .panel h3{
+  padding-bottom:10px;
+  margin-bottom:12px;
+  border-bottom:1px solid var(--line);
+}
+
+/* --- Tabs: segmented control (tab pattern / ARIA untouched) --- */
+.tabs{
+  gap:6px;
+  padding:6px;
+  margin:26px 0 22px;
+  background:var(--mint-soft);
+  border:1px solid var(--line);
+  /* 26px, not a full pill: the four tabs wrap to two rows in the
+     580px auth card, and a 999px radius would balloon at the ends. */
+  border-radius:26px;
+}
+.tabs button{
+  flex:1 1 auto;
+  min-height:52px;
+  padding:12px 16px;
+  border:1px solid transparent;
+  border-bottom:1px solid transparent;
+  border-radius:999px;
+  background:transparent;
+  color:var(--muted);
+  font-weight:650;
+  text-align:center;
+  transition:background-color .18s ease,color .18s ease,box-shadow .18s ease;
+}
+.tabs button:hover{background:#fff;color:var(--green-800)}
+.tabs button.active,
+.tabs button[aria-selected="true"]{
+  background:#fff;
+  border-color:var(--line);
+  border-bottom:1px solid var(--line);
+  color:var(--green-800);
+  font-weight:750;
+  box-shadow:var(--shadow-sm);
+}
+.tabs button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+
+/* --- Forms: labels and inputs --- */
+.auth-form{gap:16px}
+.auth-form label{color:var(--ink)}
+input{
+  font-family:inherit;
+  background:#fff;
+  color:var(--ink);
+  border:2px solid #71857a;
+  border-radius:var(--radius-sm);
+  transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease;
+}
+input:hover{border-color:var(--green-600)}
+input:focus{
+  outline:3px solid var(--amber);
+  outline-offset:2px;
+  border-color:var(--green-700);
+  box-shadow:0 0 0 5px var(--mint);
+}
+
+/* --- Buttons --- */
+.primary,.secondary,.danger{
+  border-radius:12px;
+  font-family:inherit;
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease,
+    box-shadow .18s ease,transform .18s ease;
+}
+.primary{
+  background:linear-gradient(180deg,var(--green-700),var(--green-800));
+  border:1px solid var(--green-800);
+  color:#fff;
+  box-shadow:0 8px 18px rgba(15,92,70,.22);
+}
+.primary:hover:not(:disabled){
+  background:linear-gradient(180deg,var(--green-600),var(--green-700));
+  box-shadow:0 12px 24px rgba(15,92,70,.26);
+  transform:translateY(-1px);
+}
+.primary:active:not(:disabled){transform:translateY(0);box-shadow:var(--shadow-sm)}
+.secondary{
+  background:var(--mint-soft);
+  border:1px solid #b9d2c2;
+  color:var(--green-800);
+}
+.secondary:hover:not(:disabled){background:var(--mint);border-color:var(--green-600)}
+.danger{
+  background:#fdf0ee;
+  border:1px solid #e3b3ae;
+  color:#8a2420;
+}
+.danger:hover:not(:disabled){background:#fbe3e0;border-color:#8a2420}
+.primary:disabled,.secondary:disabled,.danger:disabled{
+  opacity:.6;
+  box-shadow:none;
+  transform:none;
+}
+.text-button{
+  border-radius:var(--radius-sm);
+  color:var(--green-800);
+  font-family:inherit;
+  font-weight:650;
+  text-decoration-thickness:1px;
+  transition:color .18s ease,background-color .18s ease;
+}
+.text-button:hover:not(:disabled){color:var(--amber-dark);background:var(--amber-soft)}
+.text-button:disabled{opacity:.6;cursor:not-allowed}
+
+/* --- Status message: soft-red box only when it has text --- */
+.status{color:#8a2420}
+/* Neutral box: .status carries both errors and success messages */
+.status:not(:empty){
+  padding:12px 14px;
+  color:var(--ink);
+  background:var(--amber-soft);
+  border:1px solid #ecd9ae;
+  border-left:4px solid var(--amber);
+  border-radius:var(--radius-sm);
+  line-height:1.6;
+}
+
+/* --- Recovery codes: amber dashed card --- */
+.recovery{
+  margin-top:26px;
+  padding:22px;
+  background:var(--amber-soft);
+  border:1.5px dashed var(--amber);
+  border-radius:var(--radius);
+  color:var(--ink);
+}
+.recovery h2{color:var(--deep)}
+.recovery pre{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  color:var(--ink);
+  padding:16px;
+}
+.recovery .primary,.recovery .secondary{margin:10px 10px 0 0}
+
+/* --- Dashboard head --- */
+.dash-head{margin-bottom:24px;align-items:flex-start}
+#citizen-email{font-weight:650;overflow-wrap:anywhere}
+#verify-email{margin-top:6px}
+
+/* --- Report / notification rows as cards --- */
+.items{gap:12px}
+.items>.muted{
+  margin:0;
+  padding:16px 18px;
+  background:var(--mint-soft);
+  border:1px dashed #b9d2c2;
+  border-radius:14px;
+}
+.item{
+  position:relative;
+  padding:16px 18px;
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:14px;
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease,
+    background-color .18s ease;
+}
+.item:hover{
+  border-color:#b9d2c2;
+  background:var(--mint-soft);
+  box-shadow:var(--shadow-sm);
+  transform:translateY(-1px);
+}
+.item p{margin-top:0}
+.item-open{
+  color:var(--green-800);
+  font-family:inherit;
+  text-decoration-thickness:1px;
+  border-radius:6px;
+  transition:color .18s ease;
+}
+.item-open:hover{color:var(--amber-dark)}
+.item .meta{margin-bottom:0}
+/* Unread notification: amber left border + dot (dot is decorative;
+   unread state is also conveyed by the "Mark as read" button). */
+.item.unread{
+  padding-left:20px;
+  background:var(--amber-soft);
+  border-left:4px solid var(--amber);
+}
+.item.unread:hover{background:var(--amber-soft);border-color:#e3c9a8;border-left-color:var(--amber)}
+.item.unread::before{
+  content:"";
+  position:absolute;
+  top:20px;
+  inset-inline-end:16px;
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  background:var(--amber);
+  box-shadow:0 0 0 4px rgba(180,83,31,.16);
+}
+.item.unread>p{padding-inline-end:20px}
+
+/* --- Report detail + activity history --- */
+.detail{margin-top:18px;box-shadow:var(--shadow-sm)}
+.detail>p{max-width:75ch}
+.history{
+  margin-top:22px;
+  padding-top:16px;
+  border-top:1px dashed #b9d2c2;
+}
+.history h4{margin:0 0 10px;font-size:18px;color:var(--deep)}
+.history .meta{
+  margin:0;
+  padding:6px 0 6px 14px;
+  border-left:2px solid var(--mint);
+}
+.actions{
+  margin-top:20px;
+  padding-top:18px;
+  border-top:1px solid var(--line);
+}
+
+/* --- Footer --- */
+footer{
+  margin:36px auto 8px;
+  padding-top:20px;
+  border-top:1px solid var(--line);
+  color:var(--muted);
+  line-height:1.65;
+}
+
+/* --- Mobile --- */
+@media(max-width:760px){
+  .wrap{margin:24px auto 28px;padding:0 14px}
+  .bar{padding-left:14px;padding-right:14px}
+  .panel{padding:22px 18px}
+  #auth-view{margin:18px auto;padding:28px 22px 24px}
+  .grid{grid-template-columns:1fr}
+  .dash-head{flex-direction:column}
+  .tabs{border-radius:22px}
+  .tabs button{flex:1 1 calc(50% - 6px);padding:12px 10px}
+  .item{padding:14px 16px}
+  .item.unread{padding-left:18px}
+  .recovery{padding:18px}
+  .recovery .primary,.recovery .secondary{display:block;width:100%;margin-right:0}
+}
+@media(max-width:380px){
+  .wrap{padding:0 12px}
+  .bar{gap:10px}
+  .bar-actions{gap:8px}
+  .bar .brand{font-size:16px;padding-left:11px}
+  .lang{padding:10px 12px}
+  .panel{padding:18px 14px}
+  #auth-view{border-radius:16px;padding:24px 16px 20px}
+  #auth-view::before{border-radius:16px 16px 0 0}
+  .tabs button{flex-basis:100%}
+  input{padding:13px 12px}
+  .status:not(:empty){padding:10px 12px}
+  .item{padding:14px}
+  .item.unread{padding-left:16px}
+}
+
+/* --- Reduced motion: kill every transition/hover lift added above --- */
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{transition:none!important;animation:none!important}
+  .primary:hover:not(:disabled),.item:hover{transform:none}
+}
+
+/* --- Forced colors: keep structure visible without backgrounds/shadows --- */
+@media(forced-colors:active){
+  :focus-visible{outline:3px solid Highlight}
+  .bar{border-bottom:2px solid CanvasText;box-shadow:none;backdrop-filter:none}
+  .bar .brand{border-left:4px solid Highlight}
+  .lang-switch,.tabs{border:2px solid ButtonText}
+  .lang,.tabs button{border:2px solid ButtonText}
+  .lang[aria-pressed="true"],
+  .tabs button.active,
+  .tabs button[aria-selected="true"]{
+    background:Highlight;
+    color:HighlightText;
+    border-color:Highlight;
+    box-shadow:none;
+  }
+  .panel,#auth-view,.item,.items>.muted{border:2px solid CanvasText;box-shadow:none}
+  #auth-view::before{background:Highlight}
+  .eyebrow{border:1px solid CanvasText}
+  .item.unread{border-left:4px solid Highlight}
+  .item.unread::before{background:Highlight;box-shadow:none}
+  .recovery{border:2px dashed CanvasText}
+  .recovery pre{border:1px solid CanvasText}
+  .status:not(:empty){border:2px solid CanvasText;border-left:5px solid Highlight}
+  .history{border-top:1px dashed CanvasText}
+  .history .meta{border-left:2px solid CanvasText}
+  .primary,.secondary,.danger,input{border:2px solid ButtonText;box-shadow:none}
+  footer{border-top:1px solid CanvasText}
+}
