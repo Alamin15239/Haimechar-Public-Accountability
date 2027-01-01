@@ -94,3 +94,23 @@ test("invalid nonce cannot be used to revoke a session", async () => {
   await assert.rejects(() => revoke("not-a-session-nonce"), /Invalid administrator session nonce/);
   assert.equal(called, false);
 });
+
+test("ambiguous duplicate active session rows fail closed", async () => {
+  const token = auth.issue(env.ADMIN_EMAIL, env);
+  const mock = sqlReturning([{ session_hash: "first" }, { session_hash: "second" }]);
+  const handler = auth.createRequireAdmin({ neonImpl: () => mock.sql, env, logger: { error() {} } });
+  const res = response();
+  assert.equal(await handler(request(token), res), null);
+  assert.equal(res.statusCode, 401);
+});
+
+test("revocation database failure is propagated for the logout handler to fail closed", async () => {
+  const revoke = auth.createRevokeSession({
+    neonImpl: () => async () => { const error = new Error("database unavailable"); error.code = "ECONNREFUSED"; throw error; },
+    env
+  });
+  await assert.rejects(
+    () => revoke("0123456789abcdef0123456789abcdef"),
+    /database unavailable/
+  );
+});
